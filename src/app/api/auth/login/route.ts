@@ -4,13 +4,16 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 
 export async function POST(request: Request) {
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-    console.log('[API LOGIN] Starting login process')
-
     const { email, password, redirectedFrom } = await request.json()
 
-    console.log('[API LOGIN] Email:', email)
-    console.log('[API LOGIN] Redirect target:', redirectedFrom || '/')
+    // Validate redirect target: must be a relative path (starts with /, not //)
+    // to prevent open-redirect attacks after login.
+    const safePath =
+        typeof redirectedFrom === 'string' &&
+        redirectedFrom.startsWith('/') &&
+        !redirectedFrom.startsWith('//')
+            ? redirectedFrom
+            : '/'
 
     const cookieStore = await cookies()
 
@@ -37,8 +40,8 @@ export async function POST(request: Request) {
                                 sameSite: 'lax',
                                 secure: process.env.NODE_ENV === 'production',
                             })
-                        } catch (e) {
-                            console.log('[API LOGIN] Error setting cookie on store:', name)
+                        } catch {
+                            // Silently ignore — expected when called from Server Components
                         }
                     })
                 },
@@ -52,8 +55,6 @@ export async function POST(request: Request) {
     })
 
     if (error) {
-        console.log('[API LOGIN] ❌ ERROR:', error.message)
-
         // Supabase returns the same "Invalid login credentials" whether the account
         // does not exist or the password is wrong. Tell the user which it is.
         if (error.message.toLowerCase().includes('invalid login credentials')) {
@@ -76,16 +77,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: error.message }, { status: 401 })
     }
 
-    console.log('[API LOGIN] ✅ SUCCESS')
-    console.log('[API LOGIN] User ID:', data.user?.id)
-    console.log('[API LOGIN] Session exists:', !!data.session)
-    console.log('[API LOGIN] Cookies to set:', cookiesToSet.length)
-
-    // Create redirect response
-    const targetPath = redirectedFrom || '/'
+    // Use the validated safe path (open-redirect guard applied above)
     const response = NextResponse.json({
         success: true,
-        redirectTo: targetPath
+        redirectTo: safePath
     })
 
     // Apply all cookies to the response with explicit attributes
@@ -104,9 +99,6 @@ export async function POST(request: Request) {
 
         response.cookies.set(name, value, cookieOptions)
     })
-
-    console.log('[API LOGIN] Returning success response')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
 
     return response
 }

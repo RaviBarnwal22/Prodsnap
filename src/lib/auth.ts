@@ -2,8 +2,16 @@ import { createClient } from './supabase/server'
 import { prisma } from './prisma'
 import { cache } from 'react'
 
-// Falls back to the historical literal because ADMIN_EMAIL is not set in every environment
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'ravibarnwal89@gmail.com'
+// ADMIN_EMAIL must be set in every environment (Vercel env vars + .env.local).
+// Failing loudly at startup is safer than falling back to a hardcoded literal
+// that would be committed to source and visible if the repo is ever leaked.
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL
+if (!ADMIN_EMAIL) {
+    throw new Error(
+        'ADMIN_EMAIL environment variable is not set. ' +
+        'Add it to your .env.local and to Vercel project settings.'
+    )
+}
 
 export function isAdmin<T extends { email?: string | null; role?: string | null }>(user: T | null | undefined): user is T {
     if (!user) return false

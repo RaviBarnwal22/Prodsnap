@@ -4,13 +4,14 @@ import { prisma } from "@/lib/prisma"
 import { getCashfreeOrder } from "@/lib/cashfree"
 import { logEvent } from "@/lib/analytics"
 import { grantAiAccessBonus } from "@/lib/ai-bonus"
+import { getUser } from "@/lib/auth"
 import {
     sendMentorshipBookingConfirmation,
     sendMentorshipPaymentNotification,
     sendApprovalNotification
 } from "@/lib/email"
 
-async function verifyOrder(orderId: string) {
+async function verifyOrder(orderId: string, callerUserId: string, callerEmail: string) {
     if (!orderId) {
         return { error: "Order ID is required", status: 400 }
     }
@@ -26,9 +27,19 @@ async function verifyOrder(orderId: string) {
         }
     }
 
+    // Scope the booking lookup to the caller so another user cannot poll
+    // someone else's order ID and read their receipt or trigger their activation.
+    const ownerFilters = [
+        ...(callerUserId ? [{ userId: callerUserId }] : []),
+        ...(callerEmail ? [{ email: callerEmail }] : []),
+    ]
+    const bookingWhere = ownerFilters.length > 0
+        ? { paymentProof: orderId, OR: ownerFilters }
+        : { paymentProof: orderId }
+
     // Check if it's a mentorship booking
     const booking = await prisma.mentorshipBooking.findFirst({
-        where: { paymentProof: orderId }
+        where: bookingWhere
     })
 
     if (booking) {
@@ -82,9 +93,13 @@ async function verifyOrder(orderId: string) {
         }
     }
 
-    // Check if it's a subscription request
+    // Check if it's a subscription request (also scoped to caller)
+    const subWhere = ownerFilters.length > 0
+        ? { paymentProof: orderId, OR: ownerFilters }
+        : { paymentProof: orderId }
+
     const subRequest = await prisma.subscriptionRequest.findFirst({
-        where: { paymentProof: orderId }
+        where: subWhere
     })
 
     if (subRequest) {
@@ -155,19 +170,26 @@ async function verifyOrder(orderId: string) {
 
 export async function POST(request: NextRequest) {
     try {
+        // Auth check: must be a logged-in user to verify a payment.
+        // Prevents unauthenticated polling and cross-user receipt leaks.
+        const currentUser = await getUser()
+        if (!currentUser) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
         const body = await request.json()
         const { orderId } = body
-        const result = await verifyOrder(orderId)
+        const result = await verifyOrder(orderId, currentUser.id, currentUser.email)
 
         if ('error' in result && result.error) {
-            return NextResponse.json({ error: result.error }, { status: result.status })
+            return NextResponse.json({ error: result.error }, { status: result.status as number })
         }
 
         return NextResponse.json(result)
     } catch (error: any) {
         console.error('[Cashfree Verification Error]:', error)
         return NextResponse.json(
-            { error: error?.message || 'Failed to verify payment status with Cashfree' },
+            { error: 'Failed to verify payment status' },
             { status: 500 }
         )
     }
@@ -175,19 +197,25 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
     try {
+        // Auth check: same requirement as POST — user must be signed in.
+        const currentUser = await getUser()
+        if (!currentUser) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
         const { searchParams } = new URL(request.url)
         const orderId = searchParams.get('order_id') || searchParams.get('orderId') || ''
-        const result = await verifyOrder(orderId)
+        const result = await verifyOrder(orderId, currentUser.id, currentUser.email)
 
         if ('error' in result && result.error) {
-            return NextResponse.json({ error: result.error }, { status: result.status })
+            return NextResponse.json({ error: result.error }, { status: result.status as number })
         }
 
         return NextResponse.json(result)
     } catch (error: any) {
         console.error('[Cashfree Verification GET Error]:', error)
         return NextResponse.json(
-            { error: error?.message || 'Failed to verify payment status with Cashfree' },
+            { error: 'Failed to verify payment status' },
             { status: 500 }
         )
     }

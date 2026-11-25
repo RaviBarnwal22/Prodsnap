@@ -1,5 +1,9 @@
 -- Turn on Row Level Security for every table in the public schema.
 --
+-- ⚠️  PREFER THE NEWER SCRIPT: scripts/fix-rls-all-tables.sql
+--     It lists every Prisma model explicitly, includes the BlogPost table added
+--     in Nov 2026, and is what Supabase flagged as the missing fix.
+--
 -- Why: the Supabase anon key ships in every visitor's browser by design. With
 -- RLS off, anyone holding it can read and write these tables directly through
 -- Supabase's REST API, bypassing the app entirely.

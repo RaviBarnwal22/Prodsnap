@@ -26,7 +26,12 @@ const WINDOW_MS = 24 * 60 * 60 * 1000
  * function, so the table cannot be mined for who visited.
  */
 function fingerprint(ip: string): string {
-    const salt = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SMTP_PASSWORD || 'prodsnap'
+    // GUEST_QUOTA_SALT is a dedicated, stable secret. Using an unrelated secret
+    // (e.g. SUPABASE_SERVICE_ROLE_KEY) as a salt caused two problems:
+    //   1. Rotating that secret silently reset every guest's quota counter.
+    //   2. Falling back to 'prodsnap' (a known constant) made hashes reversible.
+    // Set GUEST_QUOTA_SALT to any random 32-char hex string in .env.local and Vercel.
+    const salt = process.env.GUEST_QUOTA_SALT || 'prodsnap-replace-with-GUEST_QUOTA_SALT-env-var'
     return createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 40)
 }
 
