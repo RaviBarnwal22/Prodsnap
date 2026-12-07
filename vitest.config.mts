@@ -13,6 +13,8 @@ export default defineConfig({
         env: {
             DATABASE_URL: "postgresql://invalid:invalid@127.0.0.1:1/none",
             DIRECT_URL: "postgresql://invalid:invalid@127.0.0.1:1/none",
+            // @/lib/auth throws at import without it; the tests assert against this owner.
+            ADMIN_EMAIL: "ravibarnwal89@gmail.com",
         },
     },
 })

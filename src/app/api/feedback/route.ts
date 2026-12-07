@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { getUser } from "@/lib/auth"
 import { NextRequest, NextResponse } from "next/server"
+import { MAX_NAME_CHARS, MAX_EMAIL_CHARS, MAX_MESSAGE_CHARS } from "@/lib/constants"
 
 // Submit feedback for a mentorship session
 export async function POST(request: NextRequest) {
@@ -10,8 +11,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
         }
 
-        const body = await request.json()
-        const { bookingId, name, email, rating, feedback, wouldRecommend } = body
+        const body = await request.json().catch(() => null)
+        // Bound every field before it reaches Prisma (Postgres text has no ceiling).
+        const bookingId = typeof body?.bookingId === 'string' ? body.bookingId.slice(0, 100) : ''
+        const name = String(body?.name ?? '').trim().slice(0, MAX_NAME_CHARS)
+        const email = String(body?.email ?? '').trim().slice(0, MAX_EMAIL_CHARS)
+        const feedback = String(body?.feedback ?? '').trim().slice(0, MAX_MESSAGE_CHARS)
+        const rating = Number(body?.rating)
+        const wouldRecommend = typeof body?.wouldRecommend === 'boolean' ? body.wouldRecommend : undefined
 
         // Validate required fields
         if (!bookingId || !name || !email || !rating || !feedback) {
@@ -22,7 +29,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Validate rating
-        if (rating < 1 || rating > 5) {
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
             return NextResponse.json(
                 { error: "Rating must be between 1 and 5" },
                 { status: 400 }

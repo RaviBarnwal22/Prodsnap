@@ -2,18 +2,26 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
+import { safeRedirectPath } from '@/lib/safe-redirect'
+import { rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit'
+import { MAX_EMAIL_CHARS } from '@/lib/constants'
 
 export async function POST(request: Request) {
-    const { email, password, redirectedFrom } = await request.json()
+    const body = await request.json().catch(() => null)
+    const email = body?.email
+    const password = body?.password
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password ||
+        email.length > MAX_EMAIL_CHARS || password.length > 256) {
+        return NextResponse.json({ error: 'Please enter a valid email and password.' }, { status: 400 })
+    }
 
-    // Validate redirect target: must be a relative path (starts with /, not //)
-    // to prevent open-redirect attacks after login.
-    const safePath =
-        typeof redirectedFrom === 'string' &&
-        redirectedFrom.startsWith('/') &&
-        !redirectedFrom.startsWith('//')
-            ? redirectedFrom
-            : '/'
+    // Per-network cap on password attempts (Supabase's own limits are per project).
+    if (!(await rateLimit('login'))) {
+        return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 })
+    }
+
+    // Open-redirect guard: only same-site paths survive (see safeRedirectPath).
+    const safePath = safeRedirectPath(body?.redirectedFrom)
 
     const cookieStore = await cookies()
 

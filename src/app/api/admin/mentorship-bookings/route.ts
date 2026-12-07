@@ -148,7 +148,7 @@ export async function PUT(request: NextRequest) {
             console.error(error.stack)
         }
         return NextResponse.json(
-            { error: "Failed to process booking " + (error as Error).message },
+            { error: "Failed to process booking" },
             { status: 500 }
         )
     }

@@ -34,7 +34,11 @@ Referenced in code but absent everywhere: `ADMIN_EMAIL` (falls back to the owner
 
 **Packages are public, buying is not.** The grid renders for everyone so crawlers can index the pricing; the CTA becomes "Sign In to Book" when logged out. The real gate is `/api/payment/cashfree-order`, which returns 401 without a session — never weaken that on the assumption the UI blocks it.
 
-**`/api/payment/cashfree-verify` is intentionally unauthenticated** (the post-payment redirect must reach it) but safe: it asks Cashfree for the real `order_status` and only acts on `PAID`. It deliberately returns no customer name or booking id.
+**`/api/payment/cashfree-verify` requires a session** and scopes the order lookup to the caller (`userId` or email). It asks Cashfree for the real `order_status` and only acts on `PAID`, and deliberately returns no customer name or booking id.
+
+**Redirect targets go through `safeRedirectPath` in `@/lib/safe-redirect`** (login route, auth callback). A `startsWith('/') && !startsWith('//')` check is not enough — browsers read `/\evil.com` as `//evil.com`.
+
+**The daily puzzle's `correctAnswer` and `explanation` never leave the server before an attempt.** `prodsense/actions.ts` is imported by a client component, so `getTodaysPuzzle` is a public endpoint and its result is serialized into the page; it `select`s only the question and options.
 
 Flow: modal → `cashfree-order` (creates pending row + Cashfree order) → SDK checkout → `cashfree-verify` (confirms booking, grants AI month, sends email) → success screen with a Calendly CTA.
 
@@ -57,7 +61,7 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 7. **Enforce quotas server-side.** `/api/start-attempt` is an advisory UI pre-flight only. The real check is `canAttemptCategory()` inside `submitAnswer`, before the AI call, with `incrementCategoryAttempt()` after success.
 8. **Keep dependencies patched.** `npm audit --omit=dev` must be clean. Next.js in particular has had repeated critical RCE and middleware-bypass advisories — an outdated Next silently undoes the `/admin` protection.
 
-Not yet fixed — treat as known risk: **there is no rate limiting anywhere**, which amplifies every abuse path (contact form, newsletter signup, AI endpoints, order creation). Adding it is the highest-value remaining security work.
+9. **Rate-limit every abusable endpoint** with `rateLimit(name, userId?)` from `@/lib/rate-limit`, which returns `false` when the caller is over the limit. Limits live in `RATE_LIMITS` there and currently cover the AI actions (answer, micro-case, interviewer chat, hint), contact form, newsletter, account lookup, login and order creation. Counters are `UserActivity` rows with action `rl:<name>`, keyed by user id or by the hashed client IP; analytics ignore them. A new endpoint that spends AI credit, sends email or writes public rows needs a limit too.
 
 ## Conventions
 

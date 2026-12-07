@@ -45,6 +45,11 @@ export const MAX_MESSAGE_CHARS = 2000
 export const MAX_NAME_CHARS = 120
 export const MAX_EMAIL_CHARS = 254
 export const MAX_URL_CHARS = 500
+export const MAX_PHONE_CHARS = 20
+// Case text is sent by the browser to the AI actions, so it is capped there.
+// The longest real case is ~100 chars of title and ~270 of description.
+export const MAX_QUESTION_TITLE_CHARS = 300
+export const MAX_QUESTION_DESCRIPTION_CHARS = 2000
 
 // Authoritative price list. The server resolves every charge and every bundled
 // perk from this map; amounts sent by the client are never trusted.

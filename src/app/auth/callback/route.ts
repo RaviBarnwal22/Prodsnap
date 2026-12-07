@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { safeRedirectPath } from '@/lib/safe-redirect'
 
 export async function GET(request: Request) {
     const { searchParams, origin } = new URL(request.url)
@@ -44,10 +45,7 @@ export async function GET(request: Request) {
 
         if (!error) {
             // Build target URL
-            let targetPath = next
-            if (!targetPath.startsWith('/')) {
-                targetPath = '/' + targetPath
-            }
+            const targetPath = safeRedirectPath(next)
 
             const response = NextResponse.redirect(`${origin}${targetPath}`)
 

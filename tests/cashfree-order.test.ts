@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 
-const { getUser, prisma, createCashfreeOrder } = vi.hoisted(() => ({
+const { getUser, prisma, createCashfreeOrder, rateLimit } = vi.hoisted(() => ({
     getUser: vi.fn(),
+    rateLimit: vi.fn(),
     prisma: {
         mentorshipBooking: { create: vi.fn() },
         subscriptionRequest: { create: vi.fn() },
@@ -13,6 +14,7 @@ vi.mock("@/lib/auth", () => ({ getUser }))
 vi.mock("@/lib/prisma", () => ({ prisma }))
 vi.mock("@/lib/cashfree", () => ({ createCashfreeOrder }))
 vi.mock("@/lib/analytics", () => ({ logEvent: vi.fn() }))
+vi.mock("@/lib/rate-limit", () => ({ rateLimit, RATE_LIMIT_MESSAGE: "slow down" }))
 
 import { POST } from "@/app/api/payment/cashfree-order/route"
 
@@ -24,9 +26,19 @@ beforeEach(() => {
     getUser.mockResolvedValue({ id: "u1", email: "u1@x.com", name: "U One" })
     prisma.mentorshipBooking.create.mockResolvedValue({ id: "b1" })
     createCashfreeOrder.mockResolvedValue({ payment_session_id: "sess" })
+    rateLimit.mockResolvedValue(true)
 })
 
 describe("POST /api/payment/cashfree-order", () => {
+    it("refuses with 429 and creates nothing once the caller is rate limited", async () => {
+        rateLimit.mockResolvedValue(false)
+        const res = await post({ type: "mentorship", serviceType: "PM Career Accelerator" })
+        expect(res.status).toBe(429)
+        expect(rateLimit).toHaveBeenCalledWith("order", "u1")
+        expect(prisma.mentorshipBooking.create).not.toHaveBeenCalled()
+        expect(createCashfreeOrder).not.toHaveBeenCalled()
+    })
+
     it("requires sign-in", async () => {
         getUser.mockResolvedValue(null)
         expect((await post({ serviceType: "1:1 PM Career Session" })).status).toBe(401)

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getUser } from "@/lib/auth"
 import { createCashfreeOrder } from "@/lib/cashfree"
-import { getMentorshipPrice, resolveMentorshipTitle, bookingServiceLabel, isSessionFocus, SESSION_FOCUS_PACKAGE, MAX_MESSAGE_CHARS, MAX_URL_CHARS, SUBSCRIPTION_PRICE } from "@/lib/constants"
+import { getMentorshipPrice, resolveMentorshipTitle, bookingServiceLabel, isSessionFocus, SESSION_FOCUS_PACKAGE, MAX_MESSAGE_CHARS, MAX_URL_CHARS, MAX_EMAIL_CHARS, MAX_NAME_CHARS, MAX_PHONE_CHARS, SUBSCRIPTION_PRICE } from "@/lib/constants"
 import { logEvent } from "@/lib/analytics"
+import { rateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit"
 
 export async function POST(request: NextRequest) {
     try {
@@ -16,6 +17,11 @@ export async function POST(request: NextRequest) {
                 { error: "Please sign in to continue with payment." },
                 { status: 401 }
             )
+        }
+
+        // Each call creates a booking row and a Cashfree order.
+        if (!(await rateLimit('order', user.id))) {
+            return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 })
         }
 
         const body = await request.json()
@@ -31,14 +37,16 @@ export async function POST(request: NextRequest) {
             planType = 'monthly'
         } = body
 
-        // Resolve customer email and name
-        const contactEmail = email || user?.email
-        const contactName = name || user?.name || user?.firstName || 'Learner'
-        const contactPhone = phone || ''
+        // Resolve customer email and name. Client-supplied, so coerced and bounded
+        // before they reach Prisma, Cashfree and the confirmation emails.
+        const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+        const contactEmail = clip(email, MAX_EMAIL_CHARS) || user.email
+        const contactName = clip(name, MAX_NAME_CHARS) || user.name || user.firstName || 'Learner'
+        const contactPhone = clip(phone, MAX_PHONE_CHARS)
 
-        if (!contactEmail) {
+        if (!contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
             return NextResponse.json(
-                { error: "Email is required to proceed" },
+                { error: "A valid email is required to proceed" },
                 { status: 400 }
             )
         }
@@ -173,8 +181,9 @@ export async function POST(request: NextRequest) {
         }
     } catch (error: any) {
         console.error("[Cashfree Order Creation Error]:", error)
+        // Logged above; the raw message can carry Cashfree/Prisma internals.
         return NextResponse.json(
-            { error: error?.message || "Failed to initiate payment session with Cashfree" },
+            { error: "Failed to start payment. Please try again." },
             { status: 500 }
         )
     }

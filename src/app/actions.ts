@@ -5,11 +5,21 @@ import { evaluateAnswer } from "@/lib/ai/engine"
 import { revalidatePath } from "next/cache"
 import { getUser, isAdmin } from "@/lib/auth"
 import { sendContactFormNotification, sendSupportReply, sendAdminManualReply } from "@/lib/email"
-import { MAX_ANSWER_CHARS, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_EMAIL_CHARS, MAX_CLARIFYING_QUESTION_CHARS, MAX_CLARIFYING_HISTORY_TURNS, GUEST_INTERVIEWER_DAILY_LIMIT, GEMINI_MODEL_CHAIN } from "@/lib/constants"
+import { MAX_ANSWER_CHARS, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_EMAIL_CHARS, MAX_CLARIFYING_QUESTION_CHARS, MAX_CLARIFYING_HISTORY_TURNS, GUEST_INTERVIEWER_DAILY_LIMIT, GEMINI_MODEL_CHAIN, MAX_QUESTION_TITLE_CHARS, MAX_QUESTION_DESCRIPTION_CHARS } from "@/lib/constants"
+
+// Case title/description arrive from the browser in the AI actions below and go
+// straight into a billed prompt, so they are coerced and capped first.
+function boundCaseText(title: unknown, description?: unknown) {
+    return {
+        questionTitle: String(title ?? '').slice(0, MAX_QUESTION_TITLE_CHARS),
+        questionDescription: String(description ?? '').slice(0, MAX_QUESTION_DESCRIPTION_CHARS),
+    }
+}
 import { canAttemptCategory, incrementCategoryAttempt } from "@/lib/subscription"
 import { getCompetencyForKey, COMPETENCIES, COMPETENCY_LABELS } from "@/lib/ai/rubrics"
 import { getClientFingerprint, getGuestDemoUsage, recordGuestDemoUse, GUEST_DEMO_DAILY_LIMIT } from "@/lib/guest-quota"
 import { logEvent } from "@/lib/analytics"
+import { rateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit"
 
 export async function submitAnswer(questionId: string, answer: string, elapsedTimeSeconds?: number, chatContext?: string) {
     const user = await getUser()
@@ -52,6 +62,11 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
             error: "You've used all your free attempts. Upgrade to Premium for unlimited practice.",
             limitReached: true
         }
+    }
+
+    // Premium has no attempt quota, so this daily cap is what bounds AI spend there.
+    if (!(await rateLimit('ai_answer', userId))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE }
     }
 
     // 3. Call AI Engine
@@ -135,6 +150,11 @@ export async function submitContactForm(data: { name: string, email: string, mes
         return { success: false, error: "Please provide a valid name, email and message." }
     }
 
+    // Public endpoint that emails the owner (Brevo is capped at 300/day).
+    if (!(await rateLimit('contact'))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE }
+    }
+
     console.log(`[submitContactForm] Received submission from: <redacted>`);
 
     try {
@@ -203,14 +223,31 @@ export async function submitPracticeFeedback(data: {
         return { success: false, error: "Please sign in to submit feedback" }
     }
 
+    const experience = String(data?.experience ?? '').slice(0, 60)
+    const comments = String(data?.comments ?? '').slice(0, MAX_MESSAGE_CHARS)
+    const npsScore = Number(data?.npsScore)
+    if (!Number.isInteger(npsScore) || npsScore < 0 || npsScore > 10) {
+        return { success: false, error: "Please choose a score from 0 to 10" }
+    }
+
     try {
+        // Only attach feedback to the caller's own submission.
+        let submissionId: string | undefined
+        if (data?.submissionId) {
+            const own = await prisma.practiceSubmission.findFirst({
+                where: { id: String(data.submissionId).slice(0, 100), userId: user.id },
+                select: { id: true }
+            })
+            submissionId = own?.id
+        }
+
         await prisma.practiceFeedback.create({
             data: {
                 userId: user.id,
-                submissionId: data.submissionId,
-                experience: data.experience,
-                comments: data.comments || '',
-                npsScore: data.npsScore
+                submissionId,
+                experience,
+                comments,
+                npsScore
             }
         })
 
@@ -423,6 +460,11 @@ export async function askClarifyingQuestion(data: {
 
     // Signed-out visitors get a per-network daily budget. The UI caps guests at 5
     // questions, but that check lives in the browser and can simply be skipped.
+    // Guests are bounded by the daily quota below; signed-in users by this.
+    if (user && !(await rateLimit('ai_chat', user.id))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE }
+    }
+
     let guestFingerprint: string | null = null
     if (!user) {
         const { getClientFingerprint, getGuestDemoUsage, INTERVIEWER_ACTION } = await import("@/lib/guest-quota")
@@ -433,7 +475,7 @@ export async function askClarifyingQuestion(data: {
         }
     }
 
-    data = { ...data, userMessage, history }
+    data = { ...data, ...boundCaseText(data?.questionTitle, data?.questionDescription), userMessage, history }
 
     // Counted only once the AI has actually answered, so a failure or an
     // unconfigured key never burns a visitor's free questions.
@@ -510,14 +552,20 @@ export async function getInterviewerHint(data: {
 }) {
     const user = await getUser()
     if (!user) return { success: false, error: "Please sign in to ask questions" }
+    if (!(await rateLimit('ai_hint', user.id))) return { success: false, error: RATE_LIMIT_MESSAGE }
 
     const { getApiKeys } = await import("@/lib/ai/engine");
     const { gemini: geminiKeys, groq: groqKeys } = getApiKeys();
     if (geminiKeys.length === 0 && groqKeys.length === 0) return { success: false, error: "AI Service unconfigured" }
 
     const { HINT_PROMPT } = await import("@/lib/ai/prompts");
-    const currentChat = data.history.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
-    const systemPrompt = HINT_PROMPT(data.questionTitle, data.questionDescription, currentChat);
+    const { questionTitle, questionDescription } = boundCaseText(data?.questionTitle, data?.questionDescription)
+    // Same transcript bounds as askClarifyingQuestion: the history drives prompt cost.
+    const currentChat = (Array.isArray(data?.history) ? data.history : [])
+        .slice(-MAX_CLARIFYING_HISTORY_TURNS)
+        .map(m => `${m?.role === 'model' ? 'MODEL' : 'USER'}: ${String(m?.text ?? '').slice(0, MAX_CLARIFYING_QUESTION_CHARS * 10)}`)
+        .join('\n');
+    const systemPrompt = HINT_PROMPT(questionTitle, questionDescription, currentChat);
 
     for (const key of geminiKeys) {
         try {
@@ -641,6 +689,14 @@ export async function logEmailEvent(recipient: string, type: string, _subject?: 
 }
 
 export async function checkUserExists(email: string) {
+    if (typeof email !== 'string' || !email || email.length > MAX_EMAIL_CHARS) {
+        return { exists: false }
+    }
+    // Account-existence lookup: bounded per network so it can't be used to
+    // sweep a list of addresses.
+    if (!(await rateLimit('user_lookup'))) {
+        return { exists: false, error: RATE_LIMIT_MESSAGE }
+    }
     try {
         const user = await prisma.user.findUnique({
             where: { email }
@@ -653,8 +709,13 @@ export async function checkUserExists(email: string) {
 }
 
 export async function subscribeToNewsletter(email: string) {
-    if (!email || !email.includes('@')) {
+    // Public endpoint: type-check and bound before the value reaches Prisma.
+    email = typeof email === 'string' ? email.trim() : ''
+    if (!email || email.length > MAX_EMAIL_CHARS || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return { success: false, error: "Invalid email" }
+    }
+    if (!(await rateLimit('newsletter'))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE }
     }
 
     try {
@@ -766,11 +827,17 @@ export async function evaluateMicroCase(questionTitle: string, answerText: strin
     const user = await getUser();
 
     // Validate before spending anything, signed in or not.
-    if (!answerText || answerText.trim().length < 10) {
+    questionTitle = boundCaseText(questionTitle).questionTitle
+    if (typeof answerText !== 'string' || answerText.trim().length < 10) {
         return { success: false, error: "Please provide an answer with at least 10 characters." };
     }
     if (answerText.length > MAX_ANSWER_CHARS) {
         return { success: false, error: "Answer is too long." };
+    }
+
+    // Guests have the per-network demo quota below; signed-in users this cap.
+    if (user && !(await rateLimit('ai_microcase', user.id))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE };
     }
 
     let fingerprint: string | null = null;
@@ -824,6 +891,6 @@ export async function evaluateMicroCase(questionTitle: string, answerText: strin
         return { success: true, aiResponse, isGuest: false };
     } catch (e: unknown) {
         console.error("[evaluateMicroCase] Error:", e);
-        return { success: false, error: e instanceof Error ? e.message : "Evaluation failed" };
+        return { success: false, error: "Evaluation failed. Please try again." };
     }
 }

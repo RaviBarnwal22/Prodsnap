@@ -3,7 +3,10 @@
 import { prisma } from "@/lib/prisma"
 import { getUser } from "@/lib/auth"
 
-// Get today's puzzle
+// Get today's puzzle.
+// This file is imported by a client component, so this is a public endpoint and
+// its result is also serialized into the page. Never select correctAnswer or
+// explanation here: they are returned only by submitPuzzleAnswer, after an attempt.
 export async function getTodaysPuzzle() {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -17,6 +20,17 @@ export async function getTodaysPuzzle() {
                 gte: today,
                 lt: tomorrow
             }
+        },
+        select: {
+            id: true,
+            question: true,
+            context: true,
+            optionA: true,
+            optionB: true,
+            optionC: true,
+            optionD: true,
+            category: true,
+            difficulty: true,
         }
     })
 
@@ -88,6 +102,13 @@ export async function submitPuzzleAnswer(puzzleId: string, answer: string, timeT
     if (!user) {
         return { success: false, error: "Please login to play" }
     }
+
+    // Options are single letters; anything else is not a real answer.
+    if (typeof puzzleId !== 'string' || puzzleId.length > 100 || typeof answer !== 'string' || !/^[A-D]$/.test(answer)) {
+        return { success: false, error: "Invalid answer" }
+    }
+    const seconds = Number(timeTaken)
+    timeTaken = Number.isFinite(seconds) ? Math.min(Math.max(0, Math.round(seconds)), 24 * 60 * 60) : 0
 
     // Check if already attempted
     const existingAttempt = await prisma.puzzleAttempt.findFirst({
@@ -200,16 +221,16 @@ export async function getPuzzleLeaderboard() {
             user: {
                 select: {
                     firstName: true,
-                    lastName: true,
-                    email: true
+                    lastName: true
                 }
             }
         }
     })
 
+    // Public leaderboard: never derive a name from the email address.
     return streaks.map((s, i) => ({
         rank: i + 1,
-        name: s.user.firstName ? `${s.user.firstName} ${s.user.lastName?.[0] || ''}.` : s.user.email.split('@')[0],
+        name: s.user.firstName ? `${s.user.firstName} ${s.user.lastName?.[0] || ''}.` : 'Anonymous PM',
         currentStreak: s.currentStreak,
         longestStreak: s.longestStreak,
         totalCorrect: s.totalCorrect,
