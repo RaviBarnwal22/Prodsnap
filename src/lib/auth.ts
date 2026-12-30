@@ -18,7 +18,7 @@ export function isAdmin<T extends { email?: string | null; role?: string | null 
     return user.email === ADMIN_EMAIL || user.role === 'ADMIN'
 }
 
-// Owner-only surfaces (the admin dashboard and AI Coach) admit the owner email
+// Owner-only surfaces (the admin dashboard and blog editor) admit the owner email
 // alone, not every account with role ADMIN. Kept separate so that stricter rule
 // survives the move off inline checks.
 export function isOwner<T extends { email?: string | null }>(user: T | null | undefined): user is T {

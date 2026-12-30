@@ -56,7 +56,7 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 2. **Anything that spends money authenticates before spending.** AI calls (Gemini/Groq) and emails (Brevo, 300/day) are billable. An unauthenticated action that reaches either is a free proxy on our keys.
 3. **Bound every free-text input before it reaches Prisma, an AI prompt, or an email.** Prisma `String` is Postgres `text` — no ceiling. Use the `MAX_*_CHARS` constants in `@/lib/constants`.
 4. **Escape user data in HTML emails** with `esc()` in `@/lib/email`, and `hdr()` for anything in a subject line. Several templates are delivered to the admin, so an unescaped field is a phishing vector against the owner.
-5. **Never render model output or user text as HTML unsanitised.** `marked` passes raw HTML through. Every `dangerouslySetInnerHTML` carrying non-static content goes through `DOMPurify.sanitize()`. (JSON-LD built from static `seo-content.ts` is the only exempt case.)
+5. **Never render model output or user text as HTML unsanitised.** `marked` passes raw HTML through. Every `dangerouslySetInnerHTML` carrying non-static content goes through an allow-list sanitizer — today that is `sanitizeBlogHtml` (js-xss) in `@/lib/blog/content`; DOMPurify is no longer installed. (JSON-LD built from static `seo-content.ts` is the only exempt case.)
 6. **Scope every record lookup to the caller.** Fetch with `where: { id, userId }`, never `where: { id }` alone, unless the record is genuinely public. Ids leak via emailed links.
 7. **Enforce quotas server-side.** `/api/start-attempt` is an advisory UI pre-flight only. The real check is `canAttemptCategory()` inside `submitAnswer`, before the AI call, with `incrementCategoryAttempt()` after success.
 8. **Keep dependencies patched.** `npm audit --omit=dev` must be clean. Next.js in particular has had repeated critical RCE and middleware-bypass advisories — an outdated Next silently undoes the `/admin` protection.
@@ -69,7 +69,7 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 
 **Prisma** — always the singleton from `@/lib/prisma`. Never `new PrismaClient()`.
 
-**Admin check** — always `isAdmin()` / `requireAdmin()` from `@/lib/auth` (owner email or role ADMIN). The admin dashboard and AI Coach are stricter and use `isOwner()` (owner email only). Never inline the email. The only remaining literals are the admin login page's client-side hint and the metrics exclusion list.
+**Admin check** — always `isAdmin()` / `requireAdmin()` from `@/lib/auth` (owner email or role ADMIN). The admin dashboard and blog editor are stricter and use `isOwner()` (owner email only). Never inline the email. The only remaining literals are the admin login page's client-side hint and the metrics exclusion list.
 
 **Every export of a `'use server'` file is a public endpoint** once any client component imports that file, and `src/app/actions.ts` is imported by many. Each exported action authorizes itself. Unguarded internals (e.g. `generateViralLinkedInPost` in `@/lib/viral-post`) live in plain `lib/` modules, never in an actions file.
 
@@ -92,7 +92,7 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 Long-form articles are written in the admin at `/admin/blog` (owner only) and served at `/blog` and `/blog/[slug]`.
 
 - **Storage.** `BlogPost` rows. `contentHtml` is sanitized by `sanitizeBlogHtml` in `@/lib/blog/content` on save **and** on render. Never render it any other way.
-- **No jsdom on the server.** `sanitizeBlogHtml` uses js-xss (`xss`), a pure-JavaScript allow-list filter. It was `isomorphic-dompurify`, whose jsdom dependency fails to load on Vercel (`ERR_REQUIRE_ESM` in `html-encoding-sniffer`), which crashed every article page and the admin save in production on 2026-10-13 while working locally. Do not import `isomorphic-dompurify` or `jsdom` from server code; client-side DOMPurify (the admin AI Coach chat) is fine.
+- **No jsdom on the server.** `sanitizeBlogHtml` uses js-xss (`xss`), a pure-JavaScript allow-list filter. It was `isomorphic-dompurify`, whose jsdom dependency fails to load on Vercel (`ERR_REQUIRE_ESM` in `html-encoding-sniffer`), which crashed every article page and the admin save in production on 2026-10-13 while working locally. Do not import `isomorphic-dompurify` or `jsdom` from server code. (The package was removed entirely on 2026-12-31 along with its last user, the admin AI Coach.)
 - **Calls to action** are `<div data-cta="practice|playground|subscription|mentorship"></div>` markers the author inserts. Their copy and links live in `@/lib/blog/cta`; editing a CTA there updates every article. Clicks log `blog_cta_click` with the CTA type.
 - **Images** upload through `/api/admin/blog/upload` to the public Supabase Storage bucket `blog-images`, created on first upload. Needs `SUPABASE_SERVICE_ROLE_KEY` (server-only, never `NEXT_PUBLIC_`). Files are checked by their first bytes; SVG is refused.
 - **Rendering.** Pages use ISR (`revalidate = 3600`); the admin actions call `revalidatePath` on save, publish and delete, so changes show at once. Articles are in the sitemap.
