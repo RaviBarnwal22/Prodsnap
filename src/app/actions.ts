@@ -5,7 +5,7 @@ import { evaluateAnswer } from "@/lib/ai/engine"
 import { revalidatePath } from "next/cache"
 import { getUser, isAdmin } from "@/lib/auth"
 import { sendContactFormNotification, sendSupportReply, sendAdminManualReply } from "@/lib/email"
-import { MAX_ANSWER_CHARS, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_EMAIL_CHARS, MAX_CLARIFYING_QUESTION_CHARS, MAX_CLARIFYING_HISTORY_TURNS, GUEST_INTERVIEWER_DAILY_LIMIT, GEMINI_MODEL_CHAIN, MAX_QUESTION_TITLE_CHARS, MAX_QUESTION_DESCRIPTION_CHARS } from "@/lib/constants"
+import { MAX_ANSWER_CHARS, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_EMAIL_CHARS, MAX_CLARIFYING_QUESTION_CHARS, MAX_CLARIFYING_HISTORY_TURNS, GUEST_INTERVIEWER_DAILY_LIMIT, GEMINI_MODEL_CHAIN, MAX_QUESTION_TITLE_CHARS, MAX_QUESTION_DESCRIPTION_CHARS, MIN_ANSWER_WORDS, MAX_FOLLOWUP_QUESTION_CHARS, MAX_FOLLOWUP_REPLY_CHARS } from "@/lib/constants"
 
 // Case title/description arrive from the browser in the AI actions below and go
 // straight into a billed prompt, so they are coerced and capped first.
@@ -15,13 +15,34 @@ function boundCaseText(title: unknown, description?: unknown) {
         questionDescription: String(description ?? '').slice(0, MAX_QUESTION_DESCRIPTION_CHARS),
     }
 }
-import { canAttemptCategory, incrementCategoryAttempt } from "@/lib/subscription"
-import { getCompetencyForKey, COMPETENCIES, COMPETENCY_LABELS } from "@/lib/ai/rubrics"
+import { incrementCategoryAttempt } from "@/lib/subscription"
+import { getCompetencyForKey, COMPETENCIES, COMPETENCY_LABELS, getRubric } from "@/lib/ai/rubrics"
 import { getClientFingerprint, getGuestDemoUsage, recordGuestDemoUse, GUEST_DEMO_DAILY_LIMIT } from "@/lib/guest-quota"
 import { logEvent } from "@/lib/analytics"
 import { rateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit"
+import { getSubmissionAllowance } from "@/lib/practice-allowance"
+import { countAnswerWords } from "@/lib/practice-answer"
+import { generateFollowUpChallenge } from "@/lib/ai/follow-up"
 
-export async function submitAnswer(questionId: string, answer: string, elapsedTimeSeconds?: number, chatContext?: string) {
+const TOO_SHORT_MESSAGE = `Write at least ${MIN_ANSWER_WORDS} words so there is something to score. A short answer doesn't use up a free case.`
+
+// The follow-up exchange comes back from the browser with the answer, so both
+// halves are coerced and capped before they reach the grader's prompt.
+function boundFollowUp(followUp: unknown): { question: string; reply: string } | undefined {
+    if (!followUp || typeof followUp !== 'object') return undefined
+    const f = followUp as { question?: unknown; reply?: unknown }
+    const question = String(f.question ?? '').trim().slice(0, MAX_FOLLOWUP_QUESTION_CHARS)
+    const reply = String(f.reply ?? '').trim().slice(0, MAX_FOLLOWUP_REPLY_CHARS)
+    return question && reply ? { question, reply } : undefined
+}
+
+export async function submitAnswer(
+    questionId: string,
+    answer: string,
+    elapsedTimeSeconds?: number,
+    chatContext?: string,
+    followUp?: { question?: string; reply?: string }
+) {
     const user = await getUser()
 
     if (!user) {
@@ -29,12 +50,18 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
     }
 
     // Bound before it reaches the AI engine — prompt size is billed.
-    if (answer && answer.length > MAX_ANSWER_CHARS) {
+    if (typeof answer !== 'string' || answer.length > MAX_ANSWER_CHARS) {
         return { success: false, error: "Answer is too long." }
     }
     if (chatContext && chatContext.length > MAX_ANSWER_CHARS) {
         return { success: false, error: "Conversation context is too long." }
     }
+    // Answers this short score 0 or 1 whatever they say. Refusing here, before
+    // the quota check, means they never cost an AI call or a free case.
+    if (countAnswerWords(answer) < MIN_ANSWER_WORDS) {
+        return { success: false, error: TOO_SHORT_MESSAGE, tooShort: true }
+    }
+    const followUpForGrader = boundFollowUp(followUp)
 
     const userId = user.id
     console.log(`[submitAnswer] Starting: questionId=${questionId}, userId=${userId}, time=${elapsedTimeSeconds}s`);
@@ -50,17 +77,21 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
     }
     console.log(`[submitAnswer] Question found: ${question.title}`);
 
-    // 2. Enforce the free-tier quota BEFORE spending an AI call. The UI pre-flight in
-    // /api/start-attempt is advisory only — this action is directly invokable.
-    const quota = await canAttemptCategory(question.category)
-    if (!quota.canAttempt) {
-        // Not derivable from pageviews: the user reached the point of submitting
-        // and was stopped by the free limit rather than losing interest.
-        await logEvent('paywall_hit', `/practice/${questionId}`, userId, question.category)
+    // 2. Enforce the free-tier allowance BEFORE spending an AI call: a new case
+    // uses a free case, a revision of an answered one is free up to a cap. The UI
+    // pre-flight in /api/start-attempt is advisory only — this action is directly invokable.
+    const allowance = await getSubmissionAllowance(userId, questionId, question.category)
+    if (!allowance.allowed) {
+        if (allowance.reason === 'quota') {
+            // Not derivable from pageviews: the user reached the point of submitting
+            // and was stopped by the free limit rather than losing interest.
+            await logEvent('paywall_hit', `/practice/${questionId}`, userId, question.category)
+        }
         return {
             success: false,
-            error: "You've used all your free attempts. Upgrade to Premium for unlimited practice.",
-            limitReached: true
+            error: allowance.message,
+            limitReached: allowance.reason === 'quota',
+            revisionLimitReached: allowance.reason === 'revision_limit',
         }
     }
 
@@ -90,12 +121,24 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
                 questionDescription: question.description,
                 solutionText: question.solutionText || undefined,
                 sampleAnswer: question.sampleAnswer || undefined,
+                followUp: followUpForGrader,
             }
         )
         console.log(`[submitAnswer] AI Engine success`);
     } catch (error) {
         console.error("[submitAnswer] AI Error", error)
         return { success: false, error: "AI Service Unavailable" }
+    }
+
+    // Every provider failed and the engine returned its zero-score placeholder.
+    // Saving it would record a fake 0/5 and, for a free user, spend a free case
+    // on an answer nobody graded. The answer is still in the form and the draft.
+    if (aiResponse.isMock) {
+        return {
+            success: false,
+            error: "Our AI reviewer couldn't score this just now. Your answer is still here, so please try again in a minute.",
+            retryable: true,
+        }
     }
 
     // 3. Save Submission
@@ -106,23 +149,32 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
                 userId,
                 questionId,
                 answerText: answer,
-                aiScore: JSON.stringify(aiResponse),
+                // The follow-up rides along with the grade so "View feedback" can show it later.
+                aiScore: JSON.stringify(followUpForGrader ? { ...aiResponse, follow_up: followUpForGrader } : aiResponse),
                 timeSpent: elapsedTimeSeconds || 0
             }
         })
         console.log(`[submitAnswer] Submission created: ${submission.id}`);
 
-        // Count the attempt only once it has actually succeeded
-        if (!quota.isPremium) {
+        // Count the free case only once the grade has actually been saved, and
+        // only for a first answer: revisions are covered by the allowance.
+        if (allowance.consumesAttempt) {
             await incrementCategoryAttempt(question.category)
         }
 
-        // Logged after the grade is saved, so this counts completed evaluations
-        // rather than attempts that died in the AI call.
-        await logEvent('practice_submitted', `/practice/${questionId}`, userId, question.category)
+        // Logged after the grade is saved, so these count completed evaluations
+        // rather than attempts that died in the AI call. A revision is logged
+        // separately so the funnel's "graded a real case" stays one per case.
+        await logEvent(allowance.isRevision ? 'practice_revised' : 'practice_submitted', `/practice/${questionId}`, userId, question.category)
 
         revalidatePath(`/practice/${questionId}`)
-        return { success: true, submissionId: submission.id, aiResponse }
+        return {
+            success: true,
+            submissionId: submission.id,
+            aiResponse,
+            isRevision: allowance.isRevision,
+            revisionsLeft: allowance.revisionsLeft,
+        }
     } catch (dbError: unknown) {
         const error = dbError as { code?: string; meta?: { field_name?: string }; message?: string };
         console.error("[submitAnswer] DB ERROR details:", {
@@ -138,6 +190,54 @@ export async function submitAnswer(questionId: string, answer: string, elapsedTi
         }
         throw dbError; // Rethrow others as 500
     }
+}
+
+/**
+ * The interviewer's one follow-up challenge, asked after the candidate answers
+ * and before the score. Spends an AI call, so it is held to the same allowance
+ * as scoring (otherwise it would be a free AI endpoint for anyone past their
+ * limit) and has its own rate limit. The case text comes from the database; the
+ * only client input is the answer.
+ */
+export async function getFollowUpChallenge(questionId: string, answer: string) {
+    const user = await getUser()
+    if (!user) return { success: false, error: "Please sign in to continue." }
+
+    if (typeof answer !== 'string' || answer.length > MAX_ANSWER_CHARS) {
+        return { success: false, error: "Answer is too long." }
+    }
+    if (countAnswerWords(answer) < MIN_ANSWER_WORDS) {
+        return { success: false, error: TOO_SHORT_MESSAGE, tooShort: true }
+    }
+
+    const question = await prisma.practiceQuestion.findUnique({
+        where: { id: String(questionId ?? '').slice(0, 100) },
+        select: { id: true, title: true, description: true, category: true },
+    })
+    if (!question) return { success: false, error: "Case not found." }
+
+    const allowance = await getSubmissionAllowance(user.id, question.id, question.category)
+    if (!allowance.allowed) {
+        return {
+            success: false,
+            error: allowance.message,
+            limitReached: allowance.reason === 'quota',
+            revisionLimitReached: allowance.reason === 'revision_limit',
+        }
+    }
+
+    if (!(await rateLimit('ai_followup', user.id))) {
+        return { success: false, error: RATE_LIMIT_MESSAGE }
+    }
+
+    const challenge = await generateFollowUpChallenge({
+        title: question.title,
+        description: question.description,
+        category: question.category,
+        answer,
+    })
+    // The interview still gets its follow-up when every model is down.
+    return { success: true, challenge: challenge ?? getRubric(question.category).fallbackChallenge }
 }
 
 export async function submitContactForm(data: { name: string, email: string, message: string }) {
@@ -457,6 +557,10 @@ export async function askClarifyingQuestion(data: {
             role: h?.role === 'model' ? 'model' as const : 'user' as const,
             parts: [{ text: String(h?.parts?.[0]?.text ?? '').slice(0, MAX_CLARIFYING_QUESTION_CHARS * 10) }]
         }))
+    // Gemini rejects a chat history that opens with a model turn, which is what
+    // a hint asked before any question produces; every Gemini call then failed
+    // over to Groq. The hint adds nothing the model needs to answer.
+    while (history.length && history[0].role === 'model') history.shift()
 
     // Signed-out visitors get a per-network daily budget. The UI caps guests at 5
     // questions, but that check lives in the browser and can simply be skipped.

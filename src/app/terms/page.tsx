@@ -39,7 +39,7 @@ export default function TermsOfService() {
                             <li>Access to product management case studies across various categories</li>
                             <li>AI-generated feedback on your responses</li>
                             <li>Practice history and progress tracking</li>
-                            <li>Premium features including unlimited practice and expert solutions</li>
+                            <li>Premium features including unlimited scored answers and revisions</li>
                             <li>Mentorship booking services (separate terms may apply)</li>
                         </ul>
                     </section>

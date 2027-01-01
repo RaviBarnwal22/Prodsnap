@@ -17,7 +17,7 @@ interface PremiumUpgradeModalProps {
 const features = [
     { icon: BookOpen, text: "Unlimited case practice across all categories" },
     { icon: Zap, text: "AI-powered instant feedback on every answer" },
-    { icon: Trophy, text: "Access to premium expert solutions" },
+    { icon: Trophy, text: "Unlimited revisions, so every score can climb" },
     { icon: Sparkles, text: "Priority access to new content & features" },
 ]
 
@@ -139,7 +139,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                             </h2>
                             <p className="text-blue-100 text-sm">
                                 {attemptsUsed !== undefined && attemptsUsed >= FREE_ATTEMPT_LIMIT
-                                    ? `You've used ${attemptsUsed}/${FREE_ATTEMPT_LIMIT} free attempts`
+                                    ? `You've used your ${FREE_ATTEMPT_LIMIT} free cases`
                                     : 'Unlock unlimited practice across all categories'
                                 }
                             </p>
@@ -254,7 +254,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                             <ul className="text-sm text-amber-800 dark:text-amber-200 space-y-1">
                                 <li>• Your Premium access is live right now — no waiting</li>
                                 <li>• A receipt has been emailed to {userEmail}</li>
-                                <li>• All premium questions and features are unlocked</li>
+                                <li>• Unlimited scored answers and revisions are now on</li>
                             </ul>
                         </div>
                         <button

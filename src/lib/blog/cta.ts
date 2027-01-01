@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_PRICE } from "@/lib/constants"
+import { FREE_ATTEMPT_LIMIT, SUBSCRIPTION_PRICE } from "@/lib/constants"
 
 // Call-to-action blocks the author drops into an article. Stored in the HTML
 // as <div data-cta="<type>"></div> and rendered as a component, so the copy
@@ -9,7 +9,7 @@ export const BLOG_CTAS = {
         label: "Free AI PM case",
         eyebrow: "Practice what you just read",
         title: "Answer a real AI PM case and get scored in seconds",
-        body: "Our AI interviewer grades your answer on six dimensions and shows a model answer. Your first case in every track is free.",
+        body: `Our AI interviewer grades your answer on six dimensions and shows a model answer. Every case is free to read, and your first ${FREE_ATTEMPT_LIMIT} are scored free.`,
         button: "Try a free case",
         href: "/practice?category=AI_PRODUCT",
     },

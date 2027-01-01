@@ -48,9 +48,11 @@ Flow: modal → `cashfree-order` (creates pending row + Cashfree order) → SDK 
 
 **`/api/cron/*` requires `CRON_SECRET`** as a bearer token and fails closed without it. `vercel.json` schedules one: `/api/cron/weekly-digest`, Mondays 03:30 UTC (09:00 IST).
 
-**Case access is "first case per track", not `isFree`.** Both practice pages lock every case except the first of its category (sorted by difficulty, then id) unless the user has paid: 10 of 229 cases are open. `PracticeQuestion.isFree` is read by nothing for access. The lock is UI-only; the server enforces only the 5-answer free quota in `submitAnswer`. `openCaseIds` in `@/lib/practice-access` mirrors the pages' rule for server code that links people to a case; change all three together.
+**Every case is open to read; AI scoring is what is metered.** All 229 cases render in full for everyone, signed in or not. A free user gets `FREE_ATTEMPT_LIMIT` (5) scored cases in total across all tracks. Resubmitting a case they have already answered is a revision: free up to `FREE_REVISIONS_PER_CASE` (2) times per case, even after the 5 are used. Subscribers are unlimited. The rule lives in one place, `getSubmissionAllowance` in `@/lib/practice-allowance`, called by `submitAnswer`, `getFollowUpChallenge` and `/api/start-attempt`. `submitAnswer` refuses answers under `MIN_ANSWER_WORDS` before touching the quota, and never saves or counts a fallback (`isMock`) grade. `PracticeQuestion.isFree` is read by nothing. This replaced "first case per track" (10 of 229 open) on 2027-01-01.
 
-**Weekly digest** (`@/lib/weekly-digest`): one featured case from the open set above (rotates weekly, so the button never lands on a locked page), that day's puzzle question (never the answer), latest article from the last 30 days; to every user with `emailOptOut = false`. Paced for Gmail (capped per run, stops on repeated failures, stops before the 300 s limit) and skips anyone already sent one in the last 6 days, so re-running the cron is safe. Every digest carries a signed one-click `List-Unsubscribe` header and a link to `/unsubscribe`, which only acts on a POST (mail scanners prefetch GETs). Transactional mail ignores `emailOptOut`. The owner previews it with "Test weekly email" in the admin header. **Never call the cron route locally with the real secret: the database is production, so it mails every user.**
+**`solutionText` and `sampleAnswer` are grader-only.** They go into the evaluation prompt and the admin training export, never into a page's props or HTML: the case page `select`s only `id, title, description, category`. Until 2027-01-01 it serialized every case's reference answer into the page, locked cases included. The "Model answer" a candidate sees after scoring is the AI's `improved_example`, written for their answer.
+
+**Weekly digest** (`@/lib/weekly-digest`): one featured case (rotates weekly through every case, taking the tracks in turn: `digestCaseOrder`), that day's puzzle question (never the answer), latest article from the last 30 days; to every user with `emailOptOut = false`. Paced for Gmail (capped per run, stops on repeated failures, stops before the 300 s limit) and skips anyone already sent one in the last 6 days, so re-running the cron is safe. Every digest carries a signed one-click `List-Unsubscribe` header and a link to `/unsubscribe`, which only acts on a POST (mail scanners prefetch GETs). Transactional mail ignores `emailOptOut`. The owner previews it with "Test weekly email" in the admin header. **Never call the cron route locally with the real secret: the database is production, so it mails every user.**
 
 ## Security invariants (non-negotiable)
 
@@ -62,10 +64,10 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 4. **Escape user data in HTML emails** with `esc()` in `@/lib/email`, and `hdr()` for anything in a subject line. Several templates are delivered to the admin, so an unescaped field is a phishing vector against the owner.
 5. **Never render model output or user text as HTML unsanitised.** `marked` passes raw HTML through. Every `dangerouslySetInnerHTML` carrying non-static content goes through an allow-list sanitizer — today that is `sanitizeBlogHtml` (js-xss) in `@/lib/blog/content`; DOMPurify is no longer installed. (JSON-LD built from static `seo-content.ts` is the only exempt case.)
 6. **Scope every record lookup to the caller.** Fetch with `where: { id, userId }`, never `where: { id }` alone, unless the record is genuinely public. Ids leak via emailed links.
-7. **Enforce quotas server-side.** `/api/start-attempt` is an advisory UI pre-flight only. The real check is `canAttemptCategory()` inside `submitAnswer`, before the AI call, with `incrementCategoryAttempt()` after success.
+7. **Enforce quotas server-side.** `/api/start-attempt` is an advisory UI pre-flight only. The real check is `getSubmissionAllowance()` (the free cases plus the per-case revision cap) inside `submitAnswer`, before the AI call, with `incrementCategoryAttempt()` after the grade is saved, and only when that answer used a free case. `getFollowUpChallenge` spends AI credit too and runs the same check.
 8. **Keep dependencies patched.** `npm audit --omit=dev` must be clean. Next.js in particular has had repeated critical RCE and middleware-bypass advisories — an outdated Next silently undoes the `/admin` protection.
 
-9. **Rate-limit every abusable endpoint** with `rateLimit(name, userId?)` from `@/lib/rate-limit`, which returns `false` when the caller is over the limit. Limits live in `RATE_LIMITS` there and currently cover the AI actions (answer, micro-case, interviewer chat, hint), contact form, newsletter, account lookup, login and order creation. Counters are `UserActivity` rows with action `rl:<name>`, keyed by user id or by the hashed client IP; analytics ignore them. A new endpoint that spends AI credit, sends email or writes public rows needs a limit too.
+9. **Rate-limit every abusable endpoint** with `rateLimit(name, userId?)` from `@/lib/rate-limit`, which returns `false` when the caller is over the limit. Limits live in `RATE_LIMITS` there and currently cover the AI actions (answer, follow-up challenge, micro-case, interviewer chat, hint), contact form, newsletter, account lookup, login and order creation. Counters are `UserActivity` rows with action `rl:<name>`, keyed by user id or by the hashed client IP; analytics ignore them. A new endpoint that spends AI credit, sends email or writes public rows needs a limit too.
 
 ## Conventions
 
@@ -120,7 +122,7 @@ Long-form articles are written in the admin at `/admin/blog` (owner only) and se
 ## Token efficiency
 
 Never read these whole — grep for the specific key or function:
-`src/lib/email.ts` (908, 13 templates) · `src/lib/seo-content.ts` (906, static data) · `src/components/AnswerForm.tsx` (915) · `src/app/mentorship/MentorshipClient.tsx` (1082) · `src/app/actions.ts` (738)
+`src/lib/email.ts` (956, 13 templates) · `src/lib/seo-content.ts` (1357, static data) · `src/components/AnswerForm.tsx` (1330) · `src/app/mentorship/MentorshipClient.tsx` (1274) · `src/app/actions.ts` (1000)
 
 ## Engineering standards
 
@@ -281,7 +283,7 @@ Keyword stuffing, doorway pages spun from a template with swapped nouns, schema 
 - **Jobs feature is recoverable, not rebuildable.** The `Job` model is still in the schema and the table exists but holds **0 rows**. The six deleted files (~1,260 lines) are in commit `8cd6977`. Restoring the UI without wiring a data source ships an empty page.
 
 - Confirmation-email deliverability (see **Known broken**) indirectly hurts conversion from organic traffic.
-- **Missing practice cases return 200, not 404** (a soft 404: the not-found page renders with `noindex`, but the status is 200). `src/app/practice/[id]/loading.tsx` streams the response before `notFound()` runs. The blog avoids this by having no `loading.tsx` under `/blog`. Fixing practice means dropping that skeleton or moving the lookup above it.
+- **Missing practice cases return 200, not 404** (a soft 404: the page renders a bare "Question not found" with `noindex` metadata, but the status is 200). `src/app/practice/[id]/loading.tsx` streams the response before the lookup finishes, so the status is already sent. The blog avoids this by having no `loading.tsx` under `/blog`. Fixing practice means dropping that skeleton or moving the lookup above it.
 
 ## Commands
 
@@ -293,7 +295,7 @@ npx prisma studio        # DB GUI — remember it's production
 npm run lint
 ```
 
-`npm test` runs Vitest (`tests/`). Tests cover prices, the AI bonus, quotas, admin checks and the order route. Every test mocks Prisma, and the config points `DATABASE_URL` at an unreachable address, so a test can never touch production. Add a failing test before changing money or access code. CI (`.github/workflows/ci.yml`) runs the type check and tests on every push.
+`npm test` runs Vitest (`tests/`). Tests cover prices, the AI bonus, quotas, the practice allowance (`submitAnswer`, the follow-up challenge, `/api/start-attempt`), answer parsing, the weekly digest, admin checks and the order route. Every test mocks Prisma, and the config points `DATABASE_URL` at an unreachable address, so a test can never touch production. Add a failing test before changing money or access code. CI (`.github/workflows/ci.yml`) runs the type check and tests on every push.
 
 `npx tsx scripts/backup-db.ts` writes a read-only JSON backup of every table to the gitignored `backups/`. `scripts/enable-rls.sql` turns on Row Level Security for the public schema; run it in the Supabase SQL editor.
 

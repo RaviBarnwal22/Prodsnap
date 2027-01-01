@@ -339,7 +339,7 @@ export async function sendApprovalNotification(data: {
                         <h3 style="margin-top: 0;">You now have access to:</h3>
                         <div class="feature"><span class="check">✓</span> Unlimited case practice across all categories</div>
                         <div class="feature"><span class="check">✓</span> AI-powered instant feedback on every answer</div>
-                        <div class="feature"><span class="check">✓</span> Access to premium expert solutions</div>
+                        <div class="feature"><span class="check">✓</span> Unlimited revisions, so every score can climb</div>
                         <div class="feature"><span class="check">✓</span> Priority access to new content & features</div>
                     </div>
                     

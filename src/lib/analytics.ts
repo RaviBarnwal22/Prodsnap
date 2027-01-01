@@ -24,13 +24,16 @@ import { prisma } from "@/lib/prisma"
  *   demo_submitted    demo answer actually evaluated
  *   signup_completed  User row created for the first time
  *   practice_started  opened a real case and passed the quota check
- *   practice_submitted a real case was graded
+ *   practice_submitted a real case was graded (first answer on that case)
  *   paywall_hit       blocked by the free limit
  *   checkout_started  a Cashfree order was created
  *   purchase_completed payment verified by Cashfree
  *
  * demo_started -> demo_submitted and paywall_hit -> checkout_started are the
  * two drop-offs that were previously invisible.
+ *
+ * Outside the funnel: practice_revised, a graded resubmission of a case the
+ * user had already answered.
  */
 export type AnalyticsEvent =
     | "demo_started"
@@ -38,6 +41,7 @@ export type AnalyticsEvent =
     | "signup_completed"
     | "practice_started"
     | "practice_submitted"
+    | "practice_revised"
     | "paywall_hit"
     | "checkout_started"
     | "purchase_completed"

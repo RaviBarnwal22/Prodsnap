@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { sendEmail, esc, publicUrl } from "@/lib/email"
 import { unsubscribeToken } from "@/lib/email-unsubscribe"
-import { openCaseIds } from "@/lib/practice-access"
 
 // The weekly digest: one featured case, this week's first puzzle and the
 // latest article, sent to every user who has not opted out.
@@ -32,19 +31,39 @@ const teaser = (text: string, max = 260) => {
     return clean.length > max ? `${clean.slice(0, max).replace(/\s+\S*$/, "")}…` : clean
 }
 
+const DIFFICULTY_ORDER: Record<string, number> = { easy: 1, Easy: 1, medium: 2, Medium: 2, hard: 3, Hard: 3 }
+
+type CaseRef = { id: string; category: string; difficulty: string }
+
+/**
+ * The order the digest features cases in, one per week: categories take turns,
+ * and within each the easiest case comes first (difficulty, then id, the same
+ * sort as the practice pages). Every case is open to read, so any of them can
+ * be featured; this just keeps consecutive weeks varied and starts gently.
+ */
+export function digestCaseOrder(cases: CaseRef[]): string[] {
+    const byCategory = new Map<string, CaseRef[]>()
+    for (const c of cases) byCategory.set(c.category, [...(byCategory.get(c.category) ?? []), c])
+    const queues = [...byCategory.keys()].sort().map((k) =>
+        byCategory.get(k)!.sort((a, b) =>
+            (DIFFICULTY_ORDER[a.difficulty] || 999) - (DIFFICULTY_ORDER[b.difficulty] || 999) || a.id.localeCompare(b.id)))
+    const order: string[] = []
+    for (let round = 0; order.length < cases.length; round++) {
+        for (const q of queues) if (q[round]) order.push(q[round].id)
+    }
+    return order
+}
+
 export async function buildDigestContent(now = new Date()): Promise<DigestContent> {
-    // Rotate, one per calendar week, through the cases a non-paying user can
-    // actually open, so the button never lands a recipient on a locked page.
-    // That set comes from the practice pages' lock rule, not from `isFree`.
     const allCases = await prisma.practiceQuestion.findMany({
         select: { id: true, category: true, difficulty: true },
         take: 2_000,
     })
-    const openIds = openCaseIds(allCases)
+    const order = digestCaseOrder(allCases)
     const weekIndex = Math.floor(now.getTime() / WEEK)
-    const picked = openIds.length
+    const picked = order.length
         ? await prisma.practiceQuestion.findUnique({
-              where: { id: openIds[weekIndex % openIds.length] },
+              where: { id: order[weekIndex % order.length] },
               select: { id: true, title: true, category: true, description: true },
           })
         : null

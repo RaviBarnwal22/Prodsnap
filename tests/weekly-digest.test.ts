@@ -17,8 +17,7 @@ vi.mock("@/lib/email", async () => {
 })
 
 import { unsubscribeToken, verifyUnsubscribeToken } from "@/lib/email-unsubscribe"
-import { sendWeeklyDigest, renderDigestHtml, buildDigestContent } from "@/lib/weekly-digest"
-import { openCaseIds } from "@/lib/practice-access"
+import { sendWeeklyDigest, renderDigestHtml, buildDigestContent, digestCaseOrder } from "@/lib/weekly-digest"
 import { POST as unsubscribePOST } from "@/app/api/email/unsubscribe/route"
 import { GET as cronGET } from "@/app/api/cron/weekly-digest/route"
 
@@ -111,7 +110,6 @@ describe("weekly digest cron", () => {
 })
 
 describe("featured case", () => {
-    // Mirrors the practice pages: per category, sort by difficulty then id; only the first is open.
     const cases = [
         { id: "b-hard", category: "RCA", difficulty: "Hard" },
         { id: "z-easy", category: "RCA", difficulty: "Easy" },
@@ -120,20 +118,17 @@ describe("featured case", () => {
         { id: "k-odd", category: "GTM", difficulty: "Unrated" },
     ]
 
-    it("treats only the first case of each category as open", () => {
-        expect(openCaseIds(cases)).toEqual(["a-easy", "m-medium"])
+    it("alternates categories week to week, easiest case of each first", () => {
+        expect(digestCaseOrder(cases)).toEqual(["m-medium", "a-easy", "k-odd", "z-easy", "b-hard"])
     })
 
-    it("never features a locked case, whichever week it is", async () => {
+    it("features a different case each week until it has shown every one", async () => {
         prisma.practiceQuestion.findMany.mockResolvedValue(cases)
-        const open = new Set(openCaseIds(cases))
-        for (let week = 0; week < 8; week++) {
+        for (let week = 0; week < cases.length; week++) {
             await buildDigestContent(new Date(Date.UTC(2027, 0, 4 + week * 7)))
         }
         const featured = prisma.practiceQuestion.findUnique.mock.calls.map((c) => c[0].where.id)
-        expect(featured).toHaveLength(8)
-        expect(featured.every((id) => open.has(id))).toBe(true)
-        expect(new Set(featured).size).toBe(2) // and it rotates through all of them
+        expect(new Set(featured)).toEqual(new Set(cases.map((c) => c.id)))
     })
 
     it("does not rely on the isFree flag", async () => {

@@ -41,6 +41,20 @@ export const MAX_CLARIFYING_HISTORY_TURNS = 12
 export const GUEST_INTERVIEWER_DAILY_LIMIT = 5
 
 export const MAX_ANSWER_CHARS = 20000
+// Practice answers. Of real users' graded answers, 8 of the 9 under 40 words
+// scored 0 or 1, and no answer under 80 words scored 3 or more. So the form
+// warns below SHORT_ANSWER_WORDS, and the server refuses anything below
+// MIN_ANSWER_WORDS before it costs an AI call or a free case.
+export const MIN_ANSWER_WORDS = 40
+export const SHORT_ANSWER_WORDS = 80
+// Resubmitting a case you have already answered does not use one of the
+// FREE_ATTEMPT_LIMIT free cases, up to this many times per case. It still costs
+// an AI evaluation, which is why it is capped for free users.
+export const FREE_REVISIONS_PER_CASE = 2
+// The interviewer's follow-up challenge and the candidate's reply. The question
+// comes back from the browser when the answer is scored, so it is capped too.
+export const MAX_FOLLOWUP_QUESTION_CHARS = 500
+export const MAX_FOLLOWUP_REPLY_CHARS = 2000
 export const MAX_MESSAGE_CHARS = 2000
 export const MAX_NAME_CHARS = 120
 export const MAX_EMAIL_CHARS = 254

@@ -85,8 +85,14 @@ export async function evaluateAnswer(
      * The full case brief and any author-written reference answer. Optional so
      * the homepage demo, which has neither, still works — but the practice flow
      * should always pass them: without the brief the grader only sees the title.
+     * `followUp` is the interviewer's challenge after the answer and the reply.
      */
-    caseContext?: { questionDescription?: string; solutionText?: string; sampleAnswer?: string }
+    caseContext?: {
+        questionDescription?: string
+        solutionText?: string
+        sampleAnswer?: string
+        followUp?: { question: string; reply: string }
+    }
 ): Promise<AIEvaluationResponse> {
     const { gemini: geminiKeys, groq: groqKeys } = getApiKeys();
     const rubricKeys = getRubricKeys(category);
@@ -107,6 +113,7 @@ export async function evaluateAnswer(
         questionDescription: caseContext?.questionDescription,
         solutionText: caseContext?.solutionText,
         sampleAnswer: caseContext?.sampleAnswer,
+        followUp: caseContext?.followUp,
     });
     let lastErrorMessage = "Unknown error";
 

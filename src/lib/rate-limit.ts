@@ -17,6 +17,8 @@ export const RATE_LIMITS = {
     ai_microcase: { limit: 20, windowMs: 24 * 60 * 60 * 1000 },
     ai_chat: { limit: 60, windowMs: 60 * 60 * 1000 },
     ai_hint: { limit: 30, windowMs: 60 * 60 * 1000 },
+    // One follow-up challenge per scored answer, so it matches ai_answer.
+    ai_followup: { limit: 40, windowMs: 24 * 60 * 60 * 1000 },
     // Public writes and enumeration surfaces.
     contact: { limit: 5, windowMs: 60 * 60 * 1000 },
     newsletter: { limit: 5, windowMs: 60 * 60 * 1000 },

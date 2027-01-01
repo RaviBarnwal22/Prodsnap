@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic"
 import { prisma } from "@/lib/prisma"
 import Link from "next/link"
 import { Header } from "@/components/Header"
-import { Briefcase, BarChart3, TrendingUp, ArrowRight, Sparkles, ChevronLeft, Cpu, Rocket, Users, Search, Calculator, Lock, Unlock, CheckCircle, Target, Bot } from "lucide-react"
+import { Briefcase, BarChart3, TrendingUp, ArrowRight, Sparkles, ChevronLeft, Cpu, Rocket, Users, Search, Calculator, CheckCircle, Target, Bot } from "lucide-react"
 import { getUser, isAdmin as isAdminUser } from "@/lib/auth"
 import { SkillRadarChart } from "@/components/SkillRadarChart"
 import { getTotalAttemptCount, hasActiveSubscription } from "@/lib/subscription"
@@ -134,6 +134,8 @@ export default async function PracticePage({
     // Fetch core data in parallel to reduce sequential blocking
     const [questions, user, isSubscriptionActive, totalAttempts] = await Promise.all([
         prisma.practiceQuestion.findMany({
+            // Only what the cards show; the reference answers stay on the server.
+            select: { id: true, title: true, difficulty: true, category: true },
             orderBy: { createdAt: 'desc' }
         }),
         getUser(),
@@ -227,11 +229,18 @@ export default async function PracticePage({
 
                         {/* Questions List */}
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {(groupedQuestions[selectedCategory] || []).map((q: any, index) => {
-                                // FIRST CASE is always Viewable (Trial Open). Others are locked.
-                                const isFirstCase = index === 0;
-                                const isLocked = !isFirstCase && !isPremium;
-                                const hasHitLimit = !isPremium && totalAttempts >= FREE_ATTEMPT_LIMIT;
+                            {(groupedQuestions[selectedCategory] || []).map((q, index) => {
+                                // Every case is open to read. What a free user runs out of is
+                                // scored answers on NEW cases; revising an answered one is free.
+                                const attempted = attemptedQuestionIds.has(q.id)
+                                const hasHitLimit = !isPremium && totalAttempts >= FREE_ATTEMPT_LIMIT
+                                const cardNote = attempted
+                                    ? "You've answered this one • Revise it to raise your score"
+                                    : isPremium
+                                        ? "Unlimited practice • Go for it!"
+                                        : hasHitLimit
+                                            ? "Free to read • Premium to get it scored"
+                                            : "Free to read and answer • AI-scored"
 
                                 return (
                                     <Link
@@ -254,24 +263,12 @@ export default async function PracticePage({
                                                     </span>
                                                 </>
                                             ) : (
-                                                <>
-                                                    {attemptedQuestionIds.has(q.id) && (
-                                                        <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border border-green-200 dark:border-green-800 flex items-center gap-1">
-                                                            <CheckCircle size={8} />
-                                                            Attempted
-                                                        </span>
-                                                    )}
-                                                    {isLocked ? (
-                                                        <span className="bg-amber-100 text-amber-600 border-amber-200 dark:bg-opacity-20 text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border flex items-center gap-1">
-                                                            <Lock size={8} />
-                                                            Premium
-                                                        </span>
-                                                    ) : (
-                                                        <span className="bg-green-100 text-green-600 border-green-200 dark:bg-opacity-20 text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border">
-                                                            Solve (Trial)
-                                                        </span>
-                                                    )}
-                                                </>
+                                                attempted && (
+                                                    <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border border-green-200 dark:border-green-800 flex items-center gap-1">
+                                                        <CheckCircle size={8} />
+                                                        Attempted
+                                                    </span>
+                                                )
                                             )}
                                         </div>
 
@@ -287,10 +284,10 @@ export default async function PracticePage({
                                             {q.title}
                                         </h3>
                                         <p className="text-sm text-gray-500 dark:text-gray-400 mb-8 leading-relaxed italic">
-                                            {isPremium ? "Unlocked for unlimited practice • Go for it!" : isLocked ? "High-yield interview question • Explore details" : "Start your free attempt now"}
+                                            {cardNote}
                                         </p>
                                         <div className="flex items-center gap-2 text-blue-600 font-bold text-sm">
-                                            {isLocked ? "Explore Case" : "Start Challenge"}
+                                            {attempted ? "Review & Revise" : "Start Challenge"}
                                             <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                                         </div>
                                     </Link>

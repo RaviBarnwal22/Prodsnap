@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { History, ChevronRight, Star, Clock, FileText } from 'lucide-react'
+import { scoreLabel } from '@/lib/practice-answer'
 
 interface PracticeHistoryProps {
     history: {
@@ -56,7 +57,7 @@ export function PracticeHistory({ history }: PracticeHistoryProps) {
                                         <p className="text-sm font-bold text-gray-900 dark:text-white">Attempt #{history.length - index}</p>
                                         <div className="flex items-center gap-3 text-[10px] text-gray-500 mt-1 uppercase tracking-wider font-medium">
                                             <span className="flex items-center gap-1"><Clock size={10} /> {new Date(item.createdAt).toLocaleDateString()}</span>
-                                            <span className="flex items-center gap-1"><Star size={10} /> {score >= 4 ? 'Strong' : 'Improving'}</span>
+                                            <span className="flex items-center gap-1"><Star size={10} /> {scoreLabel(score)}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -80,7 +81,8 @@ export function PracticeHistory({ history }: PracticeHistoryProps) {
                                                 Your Response
                                             </div>
                                             <div className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed max-h-40 overflow-y-auto pr-2 custom-scrollbar whitespace-pre-wrap">
-                                                {item.answerText}
+                                                {/* Guided answers carry "**1. Step**" headings; show them as plain text. */}
+                                                {item.answerText.replace(/^\s*\*\*(\d+\.\s[^\n]*?)\*\*\s*$/gm, '$1')}
                                             </div>
                                         </div>
                                     </motion.div>
