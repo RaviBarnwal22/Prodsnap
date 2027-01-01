@@ -34,17 +34,12 @@ const nextConfig: NextConfig = {
   },
 
   async headers() {
+    // No Cache-Control rule for /_next/static: Next already serves those files
+    // as immutable in production, where their names are content-hashed. A
+    // custom rule also applied in `next dev`, where names are NOT hashed, so
+    // browsers kept year-old chunks after an edit ("module factory is not
+    // available" -> "Something went wrong" on every case page).
     return [
-      {
-        // Immutable cache for versioned static assets
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
       {
         // Security headers on EVERY response, API routes included.
         // Deliberately no full Content-Security-Policy yet: a script-src policy has to be
