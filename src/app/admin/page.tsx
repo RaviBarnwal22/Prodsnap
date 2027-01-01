@@ -13,6 +13,7 @@ import { AdminSupportQueue } from "@/components/admin/AdminSupportQueue"
 import { ApiUsageMonitor } from "@/components/admin/ApiUsageMonitor"
 import { AdminFeedbackQueue } from "@/components/admin/AdminFeedbackQueue"
 import { AdminTabs } from "@/components/admin/AdminTabs"
+import { DigestTestButton } from "@/components/admin/DigestTestButton"
 import { AdminMetricsPanel } from "@/components/admin/AdminMetricsPanel"
 import { getAdminMetrics } from "@/lib/admin-metrics"
 
@@ -92,6 +93,7 @@ export default async function AdminPage() {
                             <PenSquare size={16} />
                             Blog
                         </Link>
+                        <DigestTestButton />
                         <Link href="/" className="flex items-center gap-2 text-gray-400 hover:text-white text-sm transition">
                             <Home size={16} />
                             View Site

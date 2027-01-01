@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Prodsnap — PM interview-prep platform. Next.js 16 (App Router) · React 19 · TypeScript (strict) · Prisma 5 → Supabase Postgres · Tailwind v4 · Gemini AI · Cashfree payments · Brevo SMTP · Calendly.
+Prodsnap — PM interview-prep platform. Next.js 16 (App Router) · React 19 · TypeScript (strict) · Prisma 5 → Supabase Postgres · Tailwind v4 · Gemini AI · Cashfree payments · Gmail SMTP (nodemailer) · Calendly.
 
 ## ⚠️ Critical
 
@@ -22,7 +22,7 @@ Both are gitignored, so **nothing env-related is ever pushed** — production va
 
 Local Cashfree is **sandbox**; production keys live only in Vercel. Never test checkout against production keys.
 
-Referenced in code but absent everywhere: `ADMIN_EMAIL` (falls back to the owner literal), `CRON_SECRET` (cron routes reject every call until it is set).
+Secrets that must also be set in Vercel (local files have them as of 2027-01-01): `CRON_SECRET` (cron routes reject every call until it is set), `UNSUBSCRIBE_SECRET` (signs unsubscribe links; the weekly digest refuses to send without it — rotating it breaks every link already emailed), `ADMIN_EMAIL` (falls back to the owner literal).
 
 ## Payments (the most intricate area — read before touching)
 
@@ -44,9 +44,11 @@ Flow: modal → `cashfree-order` (creates pending row + Cashfree order) → SDK 
 
 ## Known broken
 
-**Confirmation emails do not arrive.** Brevo accepts every message (`250 OK`, nothing rejected) but delivery fails. Cause: `SMTP_SENDER` is a `@gmail.com` address relayed through Brevo, which cannot be DKIM-signed. Fix is to authenticate `prodsnap.in` in Brevo, add its DKIM + `include:spf.sendinblue.com` to Cloudflare DNS, then switch the sender to `info@prodsnap.in`. Do not switch the sender before the DNS work — `prodsnap.in` is `p=quarantine`.
+**Email: send through Gmail SMTP as `info.prodsnap@gmail.com` — decided 2027-01-01.** The owner's experience is that `@prodsnap.in` mail lands in Gmail spam, while the local setup (`SMTP_HOST=smtp.gmail.com`, a Gmail app password) was confirmed delivering to the inbox. So `info.prodsnap@gmail.com` is the one address everywhere: sender, admin-notification recipient (`SMTP_SENDER` is both), and every address shown on the site. A `@gmail.com` sender must go **through Gmail's own SMTP**, never relayed through Brevo — that was the original bug. Brevo cannot DKIM-sign for gmail.com and is not in its SPF, so the message fails authentication; gmail.com publishes DMARC `p=none`, but Gmail and other inbox providers still filter unauthenticated mail claiming a free-mail From, and Brevo itself discourages free-mail senders. Gmail caps a normal account at about 500 recipients a day. Brevo is authenticated for `prodsnap.in` (DKIM CNAMEs + verification TXT in Cloudflare, checked 2026-12-31) if a domain sender or Brevo marketing automations are ever wanted; that path needs a `@prodsnap.in` sender, not the Gmail one.
 
-**`/api/cron/*` requires `CRON_SECRET`** as a bearer token and fails closed without it. No crons are scheduled in `vercel.json`, so nothing calls these today; add `CRON_SECRET` in Vercel before scheduling any.
+**`/api/cron/*` requires `CRON_SECRET`** as a bearer token and fails closed without it. `vercel.json` schedules one: `/api/cron/weekly-digest`, Mondays 03:30 UTC (09:00 IST).
+
+**Weekly digest** (`@/lib/weekly-digest`): featured free case (rotates weekly), that day's puzzle question (never the answer), latest article from the last 30 days; to every user with `emailOptOut = false`. Paced for Gmail (capped per run, stops on repeated failures, stops before the 300 s limit) and skips anyone already sent one in the last 6 days, so re-running the cron is safe. Every digest carries a signed one-click `List-Unsubscribe` header and a link to `/unsubscribe`, which only acts on a POST (mail scanners prefetch GETs). Transactional mail ignores `emailOptOut`. The owner previews it with "Test weekly email" in the admin header. **Never call the cron route locally with the real secret: the database is production, so it mails every user.**
 
 ## Security invariants (non-negotiable)
 
@@ -77,7 +79,7 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 
 **The signed-in account area is `/account`** (Profile · Orders · Subscription), reached from the header dropdown. It is `noindex`, absent from the sitemap, and server-rendered per user. Queries live in `@/lib/account` and are always scoped to the user resolved by `getUser()` — never to an id supplied by the caller. `AccountLayout` re-checks the session itself rather than trusting middleware.
 
-**Orders are matched on `userId`, then on email only where `userId` is null.** `MentorshipBooking.userId` is a nullable loose column with no Prisma relation, and 4 of 23 live rows have it null. Those 4 are guest bookings with no account at all, so the email branch currently rescues none of them — it exists so a booking is picked up if that person ever signs up with the same (Supabase-verified) address. Do not widen this to match email generally: the contact email on a booking is user-editable.
+**Orders are matched on `userId`, then on email only where `userId` is null.** `MentorshipBooking.userId` is a nullable loose column with no Prisma relation, and guest bookings have it null. (The table is empty as of 2026-12-31: the earlier rows were the owner's test bookings and were deleted.) The email branch exists so a booking is picked up if that person ever signs up with the same (Supabase-verified) address. Do not widen this to match email generally: the contact email on a booking is user-editable.
 
 **Data fetching is inconsistent** — three patterns coexist (server component → Prisma, server actions, client `fetch` → API route). Prefer server actions for new mutations.
 
@@ -103,7 +105,7 @@ Long-form articles are written in the admin at `/admin/blog` (owner only) and se
 | Need | Use |
 |---|---|
 | AI evaluation | `evaluateAnswer` from `@/lib/ai/engine` (Gemini→Groq fallback, logs to `ApiUsageLog`) |
-| Email | `send*` from `@/lib/email` (nodemailer + Brevo SMTP, logs to `EmailLog`, 300/day cap) |
+| Email | `send*` from `@/lib/email` (nodemailer + Gmail SMTP as `info.prodsnap@gmail.com`, logs to `EmailLog`; Gmail allows ~500 recipients/day) |
 | Payments | `@/lib/cashfree` |
 | Prices & packages | `@/lib/constants` |
 | Paywall / quotas | `@/lib/subscription` |

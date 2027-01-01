@@ -20,6 +20,9 @@ model User {
   firstName        String?
   lastName         String?
   lastLoginAt      DateTime?
+  // Opted out of marketing email (the weekly digest). Transactional mail —
+  // payments, bookings, replies to the user — is still sent.
+  emailOptOut      Boolean              @default(false)
   bookings         Booking[]
   mentorSessions   Booking[]            @relation("MentorBookings")
   categoryAttempts CategoryAttempt[]

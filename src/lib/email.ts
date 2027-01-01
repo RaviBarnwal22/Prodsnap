@@ -17,13 +17,13 @@ console.log('[Email] Transporter initialized with:', {
     host: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
     user: process.env.SMTP_USER ? 'PRESENT' : 'MISSING',
     pass: process.env.SMTP_PASSWORD ? 'PRESENT' : 'MISSING',
-    sender: process.env.SMTP_SENDER || 'support@prodsnap.in'
+    sender: process.env.SMTP_SENDER || 'info.prodsnap@gmail.com'
 })
 
 // User-supplied values are interpolated into these HTML templates, and several of
 // these mails are delivered to the admin. Without escaping, a contact-form message
 // can inject arbitrary markup or a phishing link into our own trusted notification.
-const esc = (value: unknown): string =>
+export const esc = (value: unknown): string =>
     String(value ?? '').replace(/[&<>"']/g, c =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 
@@ -36,7 +36,7 @@ const hdr = (value: unknown): string =>
 // routinely set to localhost — which previously shipped
 // `http://localhost:3001/...` to a paying customer's inbox. Only trust it when
 // it is not a local address, and never let a bad value beat the real domain.
-const publicUrl = (path = ''): string => {
+export const publicUrl = (path = ''): string => {
     const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, '')
     const usable =
         configured &&
@@ -51,17 +51,19 @@ interface EmailOptions {
     html: string
     type?: string
     bookingId?: string
+    // Extra mail headers, e.g. List-Unsubscribe on marketing mail.
+    headers?: Record<string, string>
 }
 
-export async function sendEmail({ to, subject, html, type = "general", bookingId }: EmailOptions) {
+export async function sendEmail({ to, subject, html, type = "general", bookingId, headers }: EmailOptions) {
     try {
         const senderName = "Prodsnap Team"
         const senderEmail = process.env.SMTP_SENDER || 'info.prodsnap@gmail.com'
 
-        // The From address must be on a domain Brevo is authorised to sign for,
-        // otherwise the message fails DKIM/SPF alignment and gets filtered. Use
-        // SMTP_REPLY_TO to route replies to a human inbox (e.g. a Gmail account)
-        // without putting that unsignable address in the From header.
+        // The From address must be one the SMTP server is authorised to sign for,
+        // otherwise the message fails DKIM/SPF alignment and gets filtered. A
+        // @gmail.com sender therefore goes through smtp.gmail.com, never a relay
+        // such as Brevo. SMTP_REPLY_TO optionally routes replies elsewhere.
         const replyTo = process.env.SMTP_REPLY_TO || undefined
 
         console.log(`[Email] Attempting to send email to: ${to} | Subject: ${subject}`)
@@ -71,7 +73,8 @@ export async function sendEmail({ to, subject, html, type = "general", bookingId
             ...(replyTo ? { replyTo } : {}),
             to,
             subject,
-            html
+            html,
+            ...(headers ? { headers } : {})
         })
         console.log('[Email] SUCCESS:', info.messageId)
 
@@ -455,7 +458,7 @@ export async function sendMentorshipPaymentNotification(data: {
     serviceType: string
     amount: number
 }) {
-    const adminEmail = process.env.SMTP_SENDER || 'support@prodsnap.in'
+    const adminEmail = process.env.SMTP_SENDER || 'info.prodsnap@gmail.com'
 
     const html = `
         <!DOCTYPE html>
@@ -681,7 +684,7 @@ export async function sendContactFormNotification(data: {
     email: string
     message: string
 }) {
-    const adminEmail = process.env.SMTP_SENDER || 'support@prodsnap.in'
+    const adminEmail = process.env.SMTP_SENDER || 'info.prodsnap@gmail.com'
 
     const html = `
         <!DOCTYPE html>
@@ -866,7 +869,7 @@ export async function sendRejectionNotification(data: {
                     </div>
                     
                     <p style="margin-top: 30px; color: #666; font-size: 14px;">
-                        If you have any questions or need assistance, please reply to this email or contact us at support@prodsnap.in
+                        If you have any questions or need assistance, please reply to this email or contact us at info.prodsnap@gmail.com
                     </p>
                 </div>
                 <div class="footer">

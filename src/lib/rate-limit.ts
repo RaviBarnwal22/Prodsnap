@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
     // Public writes and enumeration surfaces.
     contact: { limit: 5, windowMs: 60 * 60 * 1000 },
     newsletter: { limit: 5, windowMs: 60 * 60 * 1000 },
+    // Owner-only "send me a test" of the weekly digest.
+    digest_test: { limit: 10, windowMs: 60 * 60 * 1000 },
     user_lookup: { limit: 30, windowMs: 60 * 60 * 1000 },
     login: { limit: 20, windowMs: 15 * 60 * 1000 },
     // Each order creates a booking row and a Cashfree order.

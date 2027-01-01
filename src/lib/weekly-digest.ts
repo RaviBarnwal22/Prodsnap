@@ -1,0 +1,201 @@
+import { prisma } from "@/lib/prisma"
+import { sendEmail, esc, publicUrl } from "@/lib/email"
+import { unsubscribeToken } from "@/lib/email-unsubscribe"
+
+// The weekly digest: one featured case, this week's first puzzle and the
+// latest article, sent to every user who has not opted out.
+//
+// Sent through Gmail SMTP as info.prodsnap@gmail.com (see CLAUDE.md > Email).
+// A normal Gmail account allows roughly 500 recipients a day, shared with the
+// transactional mail, so a run is capped well below that and paced.
+// Unguarded: callers (the cron route, the owner's test action) authorize.
+
+const WEEK = 7 * 86_400_000
+export const DIGEST_TYPE = "weekly_digest"
+const MAX_PER_RUN = 300
+const PAUSE_MS = 500
+// Vercel stops the function at maxDuration (300 s); stop sending before then.
+// Anyone not reached is picked up by a re-run, since sent recipients are skipped.
+const TIME_BUDGET_MS = 240_000
+const STOP_AFTER_CONSECUTIVE_FAILURES = 3
+
+type DigestContent = {
+    weekLabel: string
+    featuredCase: { id: string; title: string; category: string; teaser: string } | null
+    puzzle: { question: string } | null
+    article: { slug: string; title: string; excerpt: string } | null
+}
+
+const teaser = (text: string, max = 260) => {
+    const clean = text.replace(/\s+/g, " ").trim()
+    return clean.length > max ? `${clean.slice(0, max).replace(/\s+\S*$/, "")}…` : clean
+}
+
+export async function buildDigestContent(now = new Date()): Promise<DigestContent> {
+    // Rotate through the free cases, one per calendar week, so the link works
+    // for every recipient whether or not they subscribe.
+    const freeCases = await prisma.practiceQuestion.findMany({
+        where: { isFree: true },
+        select: { id: true, title: true, category: true, description: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 200,
+    })
+    const weekIndex = Math.floor(now.getTime() / WEEK)
+    const picked = freeCases.length ? freeCases[weekIndex % freeCases.length] : null
+
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    // Question only: the answer and explanation never leave the server before an attempt.
+    const puzzle = await prisma.dailyPuzzle.findFirst({
+        where: { publishDate: { gte: dayStart, lt: new Date(dayStart.getTime() + 86_400_000) } },
+        select: { question: true },
+    })
+
+    const article = await prisma.blogPost.findFirst({
+        where: { status: "PUBLISHED", publishedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+        orderBy: { publishedAt: "desc" },
+        select: { slug: true, title: true, excerpt: true },
+    })
+
+    return {
+        weekLabel: now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }),
+        featuredCase: picked
+            ? { id: picked.id, title: picked.title, category: picked.category.replaceAll("_", " "), teaser: teaser(picked.description) }
+            : null,
+        puzzle,
+        article: article ? { ...article, excerpt: teaser(article.excerpt, 200) } : null,
+    }
+}
+
+export function digestSubject(c: DigestContent): string {
+    return c.featuredCase ? `This week's PM case: ${c.featuredCase.title}`.slice(0, 150) : "Your weekly PM practice from Prodsnap"
+}
+
+export function renderDigestHtml(c: DigestContent, firstName: string | null, unsubscribeUrl: string): string {
+    const button = (href: string, label: string) =>
+        `<a href="${esc(href)}" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;">${esc(label)}</a>`
+    const section = (inner: string) =>
+        `<div style="background:#ffffff;border:1px solid #ede9fe;border-radius:14px;padding:22px;margin:0 0 18px 0;">${inner}</div>`
+    const label = (text: string) =>
+        `<p style="margin:0 0 8px 0;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#7c3aed;">${esc(text)}</p>`
+
+    const parts: string[] = []
+    if (c.featuredCase) {
+        parts.push(section(`
+            ${label(`Case of the week · ${c.featuredCase.category}`)}
+            <h2 style="margin:0 0 10px 0;font-size:20px;color:#111827;">${esc(c.featuredCase.title)}</h2>
+            <p style="margin:0 0 18px 0;color:#4b5563;line-height:1.6;">${esc(c.featuredCase.teaser)}</p>
+            ${button(publicUrl(`/practice/${encodeURIComponent(c.featuredCase.id)}`), "Answer it and get your AI score")}`))
+    }
+    if (c.puzzle) {
+        parts.push(section(`
+            ${label("Today's 60-second puzzle")}
+            <p style="margin:0 0 18px 0;color:#111827;font-size:16px;line-height:1.5;font-weight:600;">${esc(c.puzzle.question)}</p>
+            ${button(publicUrl("/prodsense"), "Make your call")}`))
+    }
+    if (c.article) {
+        parts.push(section(`
+            ${label("New on the blog")}
+            <h3 style="margin:0 0 8px 0;font-size:17px;"><a href="${esc(publicUrl(`/blog/${encodeURIComponent(c.article.slug)}`))}" style="color:#111827;text-decoration:none;">${esc(c.article.title)}</a></h3>
+            ${c.article.excerpt ? `<p style="margin:0;color:#4b5563;line-height:1.6;">${esc(c.article.excerpt)}</p>` : ""}`))
+    }
+
+    return `<!DOCTYPE html>
+<html><body style="margin:0;padding:0;background:#f5f3ff;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+<div style="max-width:600px;margin:0 auto;padding:28px 18px;">
+    <p style="margin:0 0 4px 0;font-size:22px;font-weight:800;color:#111827;">Prodsnap weekly</p>
+    <p style="margin:0 0 22px 0;color:#6b7280;font-size:13px;">${esc(c.weekLabel)}</p>
+    <p style="margin:0 0 20px 0;color:#374151;line-height:1.6;">Hi ${esc(firstName || "there")}, here is one case, one quick puzzle and one read to keep your product thinking sharp this week.</p>
+    ${parts.join("\n")}
+    <p style="margin:24px 0 0 0;color:#9ca3af;font-size:12px;line-height:1.6;text-align:center;">
+        You are receiving this because you have a Prodsnap account.
+        <a href="${esc(unsubscribeUrl)}" style="color:#6b7280;">Unsubscribe from the weekly email</a>.
+        Account emails such as payment receipts are not affected.
+    </p>
+</div>
+</body></html>`
+}
+
+type Recipient = { id: string; email: string; firstName: string | null }
+
+async function sendOne(c: DigestContent, r: Recipient, subject: string) {
+    const token = unsubscribeToken(r.id)
+    if (!token) return { success: false as const, error: "UNSUBSCRIBE_SECRET is not set" }
+    const query = `u=${encodeURIComponent(r.id)}&t=${encodeURIComponent(token)}`
+    const pageUrl = publicUrl(`/unsubscribe?${query}`)
+    const oneClickUrl = publicUrl(`/api/email/unsubscribe?${query}`)
+    return sendEmail({
+        to: r.email,
+        subject,
+        html: renderDigestHtml(c, r.firstName, pageUrl),
+        type: DIGEST_TYPE,
+        // RFC 8058 one-click unsubscribe: Gmail shows an "Unsubscribe" button
+        // next to the sender and POSTs to this URL.
+        headers: {
+            "List-Unsubscribe": `<${oneClickUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+    })
+}
+
+// One address only: the owner's "send me a test" in admin.
+export async function sendDigestTest(user: Recipient) {
+    const c = await buildDigestContent()
+    return sendOne(c, user, `[Test] ${digestSubject(c)}`)
+}
+
+export async function sendWeeklyDigest(now = new Date()) {
+    if (!unsubscribeToken("probe")) {
+        return { ok: false as const, error: "UNSUBSCRIBE_SECRET is not set; refusing to send mail without a working unsubscribe link" }
+    }
+    const c = await buildDigestContent(now)
+    if (!c.featuredCase && !c.puzzle && !c.article) {
+        return { ok: false as const, error: "Nothing to send this week" }
+    }
+
+    // Skip anyone already sent a digest in the last 6 days, so a retried or
+    // duplicated cron run never mails the same person twice in a week.
+    const recent = await prisma.emailLog.findMany({
+        where: { type: DIGEST_TYPE, status: "success", createdAt: { gte: new Date(now.getTime() - 6 * 86_400_000) } },
+        select: { recipient: true },
+        take: 5_000,
+    })
+    const alreadySent = new Set(recent.map((r) => r.recipient.toLowerCase()))
+
+    const users = await prisma.user.findMany({
+        where: { emailOptOut: false },
+        select: { id: true, email: true, firstName: true },
+        orderBy: { createdAt: "asc" },
+        take: 5_000,
+    })
+    const seen = new Set<string>()
+    const recipients = users.filter((u) => {
+        const key = u.email.toLowerCase()
+        if (alreadySent.has(key) || seen.has(key) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email)) return false
+        seen.add(key)
+        return true
+    })
+
+    const subject = digestSubject(c)
+    const startedAt = Date.now()
+    let sent = 0, failed = 0, consecutiveFailures = 0
+    for (const r of recipients.slice(0, MAX_PER_RUN)) {
+        if (Date.now() - startedAt > TIME_BUDGET_MS) break
+        const res = await sendOne(c, r, subject)
+        if (res.success) { sent++; consecutiveFailures = 0 }
+        else {
+            failed++
+            // Repeated failures usually mean Gmail has paused the account's
+            // sending; hammering it makes that worse.
+            if (++consecutiveFailures >= STOP_AFTER_CONSECUTIVE_FAILURES) break
+        }
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+    }
+
+    return {
+        ok: true as const,
+        sent,
+        failed,
+        skippedAlreadySent: alreadySent.size,
+        remaining: Math.max(0, recipients.length - sent - failed),
+    }
+}
