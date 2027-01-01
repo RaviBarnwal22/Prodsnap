@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type RefObject } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { submitAnswer, submitPracticeFeedback, getFollowUpChallenge, askClarifyingQuestion, getInterviewerHint } from '@/app/actions'
-import { Mic, MicOff, CheckCircle2, Info, Sparkles, BarChart3, MessageSquare, ArrowRight, ArrowLeft, Loader2, Clock, Lock, Target, RotateCcw, AlertTriangle, TrendingUp, Crown } from 'lucide-react'
+import { Mic, MicOff, CheckCircle2, Info, Sparkles, BarChart3, MessageSquare, ArrowRight, ArrowLeft, Loader2, Clock, Lock, Target, RotateCcw, AlertTriangle, TrendingUp, Crown, ChevronDown } from 'lucide-react'
 import type { AIEvaluationResponse } from '@/lib/ai/engine'
 import { getRubric } from '@/lib/ai/rubrics'
 import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap } from '@/lib/practice-answer'
@@ -194,6 +194,14 @@ export function AnswerForm({
     const [hintCount, setHintCount] = useState(0)
     const chatMessagesRef = useRef<HTMLDivElement>(null)
 
+    // Once the inline interviewer scrolls out of view (the candidate is down in
+    // step 4 or 5), a floating button opens the same conversation in a small
+    // panel, so they can re-read an answer or ask again without scrolling up.
+    const hubRef = useRef<HTMLDivElement>(null)
+    const floatingMessagesRef = useRef<HTMLDivElement>(null)
+    const [hubInView, setHubInView] = useState(true)
+    const [floatingChatOpen, setFloatingChatOpen] = useState(false)
+
     const questionsAsked = chatMessages.filter(m => m.role === 'user').length
     const chatLimit = !userId ? 5 : isPremium ? Infinity : 10
     const chatAtLimit = questionsAsked >= chatLimit
@@ -202,10 +210,31 @@ export function AnswerForm({
 
     // Auto-scroll chat messages to bottom
     useEffect(() => {
-        if (chatMessagesRef.current) {
-            chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight
+        for (const el of [chatMessagesRef.current, floatingMessagesRef.current]) {
+            if (el) el.scrollTop = el.scrollHeight
         }
-    }, [chatMessages])
+    }, [chatMessages, isAsking, floatingChatOpen])
+
+    // Track whether the inline interviewer is on screen. Re-attached whenever
+    // the answer form is shown again (after a result, or leaving the follow-up).
+    useEffect(() => {
+        const el = hubRef.current
+        if (!el || typeof IntersectionObserver === 'undefined') return
+        const observer = new IntersectionObserver(([entry]) => {
+            setHubInView(entry.isIntersecting)
+            // Scrolled back up to the real thing: no need for the copy.
+            if (entry.isIntersecting) setFloatingChatOpen(false)
+        }, { rootMargin: '-80px 0px 0px 0px' })
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [result, phase])
+
+    useEffect(() => {
+        if (!floatingChatOpen) return
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFloatingChatOpen(false) }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [floatingChatOpen])
 
     const loadingMessages = [
         "Reading your answer and the follow-up...",
@@ -1059,15 +1088,156 @@ export function AnswerForm({
     const countBar = wordCount < MIN_ANSWER_WORDS ? 'bg-red-400' : wordCount < SHORT_ANSWER_WORDS ? 'bg-amber-400' : wordCount < 300 ? 'bg-blue-500' : 'bg-green-500'
     const canSubmit = wordCount >= MIN_ANSWER_WORDS && !tooLong && !revisionsUsedUp
 
+    // Shared by the inline interviewer and the floating panel. Plain render
+    // helpers rather than components, so the input keeps focus across renders.
+    const hintButton = () => (
+        <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); if (userId) handleGetHint(); else openAuthModal(); }}
+            disabled={userId ? (hintCount >= hintLimit || isAsking) : false}
+            className="bg-violet-600 text-white px-3 py-1 rounded-lg text-[10px] font-black disabled:opacity-30 flex items-center gap-1"
+        >
+            {!userId && <Lock size={10} />}
+            {isPremium ? "Get Hint" : (hintCount === 0 ? "Get Hint" : `${Math.max(0, 3 - hintCount)} Hints Left`)}
+        </button>
+    )
+
+    const chatBody = (listRef: RefObject<HTMLDivElement | null>, listHeight: string, live: boolean) => (
+        <div className="p-4 space-y-4 relative">
+            <div ref={listRef} className={`${listHeight} overflow-y-auto space-y-3 scroll-smooth`} aria-live={live ? 'polite' : undefined}>
+                <div className="flex justify-start">
+                    <div className="p-3 rounded-2xl text-xs font-medium max-w-[85%] bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                        {OPENER}
+                    </div>
+                </div>
+                {chatMessages.map((msg, i) => (
+                    <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`p-3 rounded-2xl text-xs font-medium max-w-[85%] ${msg.role === 'user' ? 'bg-violet-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
+                            {msg.text}
+                        </div>
+                    </div>
+                ))}
+                {isAsking && (
+                    <div className="flex justify-start">
+                        <div className="p-3 rounded-2xl text-xs bg-gray-100 dark:bg-gray-800 text-gray-400 flex items-center gap-2">
+                            <Loader2 size={12} className="animate-spin" /> Thinking...
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Starter questions, so the first one is one tap away */}
+            {!chatAtLimit && questionsAsked < 3 && starterQuestions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {starterQuestions.map(q => (
+                        <button
+                            key={q}
+                            type="button"
+                            onClick={() => handleAskClarification(undefined, q)}
+                            disabled={isAsking}
+                            className="text-[11px] font-bold px-3 py-1.5 rounded-full border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 bg-white dark:bg-gray-900 hover:bg-violet-50 dark:hover:bg-violet-900/30 disabled:opacity-50 transition-all"
+                        >
+                            {q}
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {chatError && <p role="alert" className="text-[11px] text-red-500 font-medium">{chatError}</p>}
+
+            {chatAtLimit && (
+                <div className="bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 p-3 rounded-xl text-center">
+                    <p className="text-xs font-bold text-violet-700 dark:text-violet-300 mb-2">
+                        {!userId ? "You've used all 5 guest questions." : "You've used all 10 questions for this case."}
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => { if (!userId) openAuthModal(); else onUpgrade?.() }}
+                        className="text-[10px] font-black uppercase bg-violet-600 text-white px-4 py-1.5 rounded-lg hover:shadow-lg transition-all"
+                    >
+                        {!userId ? "Sign In for 10 More" : "Upgrade for Unlimited"}
+                    </button>
+                </div>
+            )}
+            {!isPremium && questionsAsked > 0 && !chatAtLimit && (
+                <p className="text-[10px] text-gray-400 text-center">
+                    {chatLimit - questionsAsked} questions remaining
+                </p>
+            )}
+            <div className="flex gap-2">
+                <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey && chatInput.trim()) {
+                            e.preventDefault()
+                            handleAskClarification()
+                        }
+                    }}
+                    maxLength={MAX_CLARIFYING_QUESTION_CHARS}
+                    disabled={chatAtLimit}
+                    aria-label="Ask the interviewer a clarifying question"
+                    placeholder={chatAtLimit ? "Limit reached..." : "Ask a clarifying question..."}
+                    className="flex-1 px-4 py-2 bg-gray-50 dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-xl text-xs outline-none disabled:opacity-50"
+                />
+                <button type="button" aria-label="Send question" onClick={() => handleAskClarification()} disabled={!chatInput.trim() || isAsking || chatAtLimit} className="p-2 bg-violet-600 text-white rounded-xl disabled:opacity-50"><ArrowRight size={18} /></button>
+            </div>
+        </div>
+    )
+
     return (
         <div ref={rootRef} className="relative scroll-mt-24">
             {evaluatingOverlay}
+
+            {/* Floating interviewer: appears once the inline one is off screen */}
+            {!hubInView && !floatingChatOpen && (
+                <button
+                    type="button"
+                    onClick={() => setFloatingChatOpen(true)}
+                    className="fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white pl-3 pr-4 py-2.5 rounded-full shadow-lg shadow-violet-500/30 text-sm font-bold transition-colors"
+                >
+                    <MessageSquare size={16} />
+                    Interviewer
+                    {questionsAsked > 0 && (
+                        <span className="text-violet-200 font-semibold">· {questionsAsked} {questionsAsked === 1 ? 'question' : 'questions'}</span>
+                    )}
+                </button>
+            )}
+            {!hubInView && floatingChatOpen && (
+                <div
+                    role="dialog"
+                    aria-label="Your interviewer"
+                    className="fixed z-40 inset-x-3 bottom-3 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[380px] max-h-[75vh] flex flex-col bg-white dark:bg-gray-900 border border-violet-100 dark:border-violet-900/40 rounded-2xl shadow-2xl overflow-hidden"
+                >
+                    <div className="p-3 pl-4 bg-violet-50/70 dark:bg-violet-950/30 flex items-center justify-between gap-2 border-b border-violet-100 dark:border-violet-900/30">
+                        <div className="flex items-center gap-2">
+                            <MessageSquare className="text-violet-600" size={16} />
+                            <h4 className="text-xs font-black uppercase text-violet-900 dark:text-violet-100">Your interviewer</h4>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            {hintButton()}
+                            <button
+                                type="button"
+                                onClick={() => setFloatingChatOpen(false)}
+                                aria-label="Close the interviewer"
+                                className="p-1.5 rounded-full hover:bg-violet-100 dark:hover:bg-violet-900/40 text-gray-500"
+                            >
+                                <ChevronDown size={18} />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="overflow-y-auto">
+                        {chatBody(floatingMessagesRef, "max-h-[40vh]", true)}
+                    </div>
+                </div>
+            )}
 
             <div className="space-y-6">
                 <InterviewStages current={stage} />
 
                 {/* Interviewer Hub: open by default, and the interviewer speaks first */}
-                <div className="bg-white dark:bg-gray-900 border rounded-2xl overflow-hidden shadow-sm border-violet-100 dark:border-violet-900/30">
+                <div ref={hubRef} className="bg-white dark:bg-gray-900 border rounded-2xl overflow-hidden shadow-sm border-violet-100 dark:border-violet-900/30">
                     <div
                         onClick={() => setChatOpen(!chatOpen)}
                         className="p-4 bg-violet-50/50 dark:bg-violet-950/10 flex items-center justify-between cursor-pointer border-b border-violet-100 dark:border-violet-900/30"
@@ -1076,99 +1246,9 @@ export function AnswerForm({
                             <MessageSquare className="text-violet-600" size={18} />
                             <h4 className="text-xs font-black uppercase text-violet-900 dark:text-violet-100">Your interviewer</h4>
                         </div>
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); if (userId) handleGetHint(); else openAuthModal(); }}
-                            disabled={userId ? (hintCount >= hintLimit || isAsking) : false}
-                            className="bg-violet-600 text-white px-3 py-1 rounded-lg text-[10px] font-black disabled:opacity-30 flex items-center gap-1"
-                        >
-                            {!userId && <Lock size={10} />}
-                            {isPremium ? "Get Hint" : (hintCount === 0 ? "Get Hint" : `${Math.max(0, 3 - hintCount)} Hints Left`)}
-                        </button>
+                        {hintButton()}
                     </div>
-                    {chatOpen && (
-                        <div className="p-4 space-y-4 relative">
-                            <div ref={chatMessagesRef} className="max-h-[260px] overflow-y-auto space-y-3 scroll-smooth" aria-live="polite">
-                                <div className="flex justify-start">
-                                    <div className="p-3 rounded-2xl text-xs font-medium max-w-[85%] bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-                                        {OPENER}
-                                    </div>
-                                </div>
-                                {chatMessages.map((msg, i) => (
-                                    <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`p-3 rounded-2xl text-xs font-medium max-w-[85%] ${msg.role === 'user' ? 'bg-violet-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
-                                            {msg.text}
-                                        </div>
-                                    </div>
-                                ))}
-                                {isAsking && (
-                                    <div className="flex justify-start">
-                                        <div className="p-3 rounded-2xl text-xs bg-gray-100 dark:bg-gray-800 text-gray-400 flex items-center gap-2">
-                                            <Loader2 size={12} className="animate-spin" /> Thinking...
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Starter questions, so the first one is one tap away */}
-                            {!chatAtLimit && questionsAsked < 3 && starterQuestions.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                    {starterQuestions.map(q => (
-                                        <button
-                                            key={q}
-                                            type="button"
-                                            onClick={() => handleAskClarification(undefined, q)}
-                                            disabled={isAsking}
-                                            className="text-[11px] font-bold px-3 py-1.5 rounded-full border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 bg-white dark:bg-gray-900 hover:bg-violet-50 dark:hover:bg-violet-900/30 disabled:opacity-50 transition-all"
-                                        >
-                                            {q}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-
-                            {chatError && <p role="alert" className="text-[11px] text-red-500 font-medium">{chatError}</p>}
-
-                            {chatAtLimit && (
-                                <div className="bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 p-3 rounded-xl text-center">
-                                    <p className="text-xs font-bold text-violet-700 dark:text-violet-300 mb-2">
-                                        {!userId ? "You've used all 5 guest questions." : "You've used all 10 questions for this case."}
-                                    </p>
-                                    <button
-                                        type="button"
-                                        onClick={() => { if (!userId) openAuthModal(); else onUpgrade?.() }}
-                                        className="text-[10px] font-black uppercase bg-violet-600 text-white px-4 py-1.5 rounded-lg hover:shadow-lg transition-all"
-                                    >
-                                        {!userId ? "Sign In for 10 More" : "Upgrade for Unlimited"}
-                                    </button>
-                                </div>
-                            )}
-                            {!isPremium && questionsAsked > 0 && !chatAtLimit && (
-                                <p className="text-[10px] text-gray-400 text-center">
-                                    {chatLimit - questionsAsked} questions remaining
-                                </p>
-                            )}
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    value={chatInput}
-                                    onChange={(e) => setChatInput(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey && chatInput.trim()) {
-                                            e.preventDefault()
-                                            handleAskClarification()
-                                        }
-                                    }}
-                                    maxLength={MAX_CLARIFYING_QUESTION_CHARS}
-                                    disabled={chatAtLimit}
-                                    aria-label="Ask the interviewer a clarifying question"
-                                    placeholder={chatAtLimit ? "Limit reached..." : "Ask a clarifying question..."}
-                                    className="flex-1 px-4 py-2 bg-gray-50 dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-xl text-xs outline-none disabled:opacity-50"
-                                />
-                                <button type="button" aria-label="Send question" onClick={() => handleAskClarification()} disabled={!chatInput.trim() || isAsking || chatAtLimit} className="p-2 bg-violet-600 text-white rounded-xl disabled:opacity-50"><ArrowRight size={18} /></button>
-                            </div>
-                        </div>
-                    )}
+                    {chatOpen && chatBody(chatMessagesRef, "max-h-[260px]", !floatingChatOpen)}
                 </div>
 
                 {/* The answer, in the six steps it is scored on */}
