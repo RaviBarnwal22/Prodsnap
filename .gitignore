@@ -78,3 +78,9 @@ Thumbs.db
 
 # Database backups hold customer data. Never commit them.
 backups/
+
+# Script output. The repo is public: case reference answers and generated
+# sample answers must never be committed, and logs are noise.
+scripts/*.log
+scripts/solutiontext-backup.json
+scripts/generated-sample-answers.json
