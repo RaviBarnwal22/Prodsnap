@@ -164,6 +164,12 @@ export function AnswerForm({
     const [revisionsLeftNow, setRevisionsLeftNow] = useState<number | null>(revisionsLeft)
     const hasAnswered = scores.length > 0 || !!previousSubmission
     const revisionsUsedUp = hasAnswered && revisionsLeftNow === 0
+    // The model answer waits behind a button until the candidate has revised
+    // once, so the easy way to raise a score is not to paste it back in. It
+    // opens by itself once they have two scores on this case or no revisions
+    // left. A nudge, not a secret: the text is already in the response.
+    const [showModelAnswer, setShowModelAnswer] = useState(false)
+    const modelAnswerVisible = showModelAnswer || scores.length >= 2 || revisionsLeftNow === 0
 
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -777,11 +783,26 @@ export function AnswerForm({
                                     <p className="text-xs text-amber-700 dark:text-amber-400 font-bold uppercase tracking-widest">What a strong answer looks like</p>
                                 </div>
                             </div>
-                            <div className="p-8 bg-white dark:bg-gray-900">
-                                <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap font-medium">
-                                    {result.improved_example}
-                                </p>
-                            </div>
+                            {modelAnswerVisible ? (
+                                <div className="p-8 bg-white dark:bg-gray-900">
+                                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap font-medium">
+                                        {result.improved_example}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="p-8 bg-white dark:bg-gray-900 text-center">
+                                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed max-w-md mx-auto mb-5">
+                                        Try one revision first. Closing the gap yourself is what sticks in a real interview. The model answer opens automatically after you resubmit.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowModelAnswer(true)}
+                                        className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-100 rounded-2xl px-5 py-3 font-bold text-sm hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all"
+                                    >
+                                        Show model answer
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
 
