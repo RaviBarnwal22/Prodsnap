@@ -175,7 +175,7 @@ export function UserFeedbackList({ feedbacks }: { feedbacks: PracticeFeedback[] 
                                             className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-lg transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
                                         >
                                             {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                                            Send Response from support@prodsnap.in
+                                            Send Response from info.prodsnap@gmail.com
                                         </button>
                                         <button
                                             onClick={() => {

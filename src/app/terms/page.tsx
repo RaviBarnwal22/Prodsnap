@@ -190,7 +190,7 @@ export default function TermsOfService() {
                             If you have any questions about these Terms of Service, please contact us:
                         </p>
                         <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-4">
-                            <strong>Email:</strong> <a href="mailto:support@prodsnap.in" className="text-violet-600 hover:text-violet-700">support@prodsnap.in</a><br />
+                            <strong>Email:</strong> <a href="mailto:info.prodsnap@gmail.com" className="text-violet-600 hover:text-violet-700">info.prodsnap@gmail.com</a><br />
                             <strong>Website:</strong> <a href="https://prodsnap.in" className="text-violet-600 hover:text-violet-700">prodsnap.in</a>
                         </p>
                     </section>

@@ -690,7 +690,7 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                                             className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-sm font-black flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition-all"
                                         >
                                             {isSendingEmail ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                                            Send Email from support@prodsnap.in
+                                            Send Email from info.prodsnap@gmail.com
                                         </button>
                                     </div>
                                 )}

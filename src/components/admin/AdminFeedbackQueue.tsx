@@ -155,7 +155,7 @@ export function AdminFeedbackQueue({ feedbacks }: AdminFeedbackQueueProps) {
                                                 className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black rounded-lg transition-all flex items-center justify-center gap-2"
                                             >
                                                 {isSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-                                                Send From support@prodsnap.in
+                                                Send From info.prodsnap@gmail.com
                                             </button>
                                             <button
                                                 onClick={() => {

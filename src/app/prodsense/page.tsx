@@ -1,16 +1,20 @@
 export const dynamic = 'force-dynamic'
 import type { Metadata } from "next"
 
-// Parked. The DailyPuzzle table holds zero rows, so this page tells every
-// visitor to check back tomorrow and never has anything to show. It is
-// noindex and out of the sitemap until puzzles actually exist, and nothing
-// on the site links to it. The route is left intact so the feature can be
-// switched back on by seeding puzzles and restoring the metadata below.
+// One puzzle per UTC day from the DailyPuzzle table; 70 were scheduled on
+// 2026-12-31, running to 2027-03-10. Schedule more before that date runs out,
+// or the page falls back to "check back tomorrow".
+const description = "One product sense puzzle every day, drawn from real PM interview cases. Pick the best call in a minute, see why it wins, and keep your streak alive."
+
 export const metadata: Metadata = {
-    title: "Product Puzzles | Prodsnap",
-    description: "Daily product sense puzzles.",
+    title: "Daily Product Sense Puzzle for PMs | Prodsnap",
+    description,
     alternates: { canonical: "/prodsense" },
-    robots: { index: false, follow: false },
+    openGraph: {
+        url: "/prodsense",
+        title: "Daily Product Sense Puzzle for PMs | Prodsnap",
+        description,
+    },
 }
 
 import { Header } from "@/components/Header"

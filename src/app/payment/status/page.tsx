@@ -192,7 +192,7 @@ function PaymentStatusContent() {
                             </Link>
                         </div>
                         <p className="text-xs text-gray-400">
-                            Need help? Contact <a href="mailto:support@prodsnap.in" className="text-violet-600 hover:underline">support@prodsnap.in</a>
+                            Need help? Contact <a href="mailto:info.prodsnap@gmail.com" className="text-violet-600 hover:underline">info.prodsnap@gmail.com</a>
                         </p>
                     </div>
                 )}

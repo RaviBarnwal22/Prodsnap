@@ -27,6 +27,7 @@ export function Footer() {
                             <li><Link href="/practice?category=CONSUMER_PRODUCT_DESIGN" className="hover:text-violet-600 transition">Product Sense Practice</Link></li>
                             <li><Link href="/practice?category=RCA" className="hover:text-violet-600 transition">RCA Drills</Link></li>
                             <li><Link href="/practice?category=METRICS" className="hover:text-violet-600 transition">Metrics & North Star</Link></li>
+                            <li><Link href="/prodsense" className="hover:text-violet-600 transition">Daily Product Sense Puzzle</Link></li>
                             <li><Link href="/how-it-works" className="hover:text-violet-600 transition">How the AI Scores You</Link></li>
                             <li><Link href="/mentorship" className="hover:text-violet-600 transition">1:1 Mentorship</Link></li>
                         </ul>

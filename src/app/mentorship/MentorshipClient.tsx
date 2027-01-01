@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from "@/components/AuthContext"
+import { ContactForm } from "@/app/contact/ContactForm"
 import { MENTORSHIP_SERVICES, formatPriceINR, SESSION_FOCUS_OPTIONS, SESSION_FOCUS_PACKAGE, type SessionFocus } from "@/lib/constants"
 import {
     Star,
@@ -657,6 +658,10 @@ export default function MentorshipClient() {
                         <Sparkles size={14} />
                         ISB (Indian School of Business) & Events
                     </a>
+                    <a href="#college-sessions" className="px-4 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors whitespace-nowrap flex items-center gap-1.5">
+                        <GraduationCap size={14} />
+                        College Sessions
+                    </a>
                     <a href="#about" className="px-4 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors whitespace-nowrap flex items-center gap-1.5">
                         <GraduationCap size={14} />
                         About Mentor
@@ -1127,6 +1132,25 @@ export default function MentorshipClient() {
                             />
                         </div>
                     </div>
+                </div>
+            </section>
+
+            {/* College Session Request — reuses the contact form */}
+            <section id="college-sessions" className="py-16 md:py-20 px-4 scroll-mt-24 bg-white dark:bg-gray-950">
+                <div className="container mx-auto max-w-5xl grid lg:grid-cols-2 gap-10 items-center">
+                    <div className="space-y-5">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 uppercase tracking-wider">
+                            <GraduationCap size={12} />
+                            For Colleges & Product Clubs
+                        </span>
+                        <h2 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white leading-tight">
+                            Want a Product Management Session at Your College?
+                        </h2>
+                        <p className="text-gray-600 dark:text-gray-400 leading-relaxed text-sm md:text-base">
+                            Ravi runs hands-on PM workshops, guest lectures and case-study sessions for MBA and engineering students, like the ones at IIM Bodh Gaya and ISB above. If you are a student coordinator, product club lead or faculty member, fill in the form and we will plan a session that fits your batch.
+                        </p>
+                    </div>
+                    <ContactForm variant="college" />
                 </div>
             </section>
 

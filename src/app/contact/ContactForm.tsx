@@ -4,10 +4,34 @@ import { useState } from 'react'
 import { Send, CheckCircle2, Loader2 } from "lucide-react"
 import { submitContactForm } from "@/app/actions"
 
-export function ContactForm() {
+// The same form serves the contact page and the college-session request on
+// /mentorship. Both go through submitContactForm, so they share its bounds,
+// rate limit and admin notification; a college request is tagged in the message.
+const COPY = {
+    feedback: {
+        title: "Send Feedback",
+        subtitle: "Your feedback helps me improve Prodsnap for everyone.",
+        messageLabel: "Message / Feedback",
+        placeholder: "What's on your mind?",
+        sentTitle: "Message Sent!",
+        sentBody: "Thanks for reaching out. I'll get back to you as soon as possible.",
+    },
+    college: {
+        title: "Request a College Session",
+        subtitle: "Tell me about your college and what your students need. I'll get back to you to plan it.",
+        messageLabel: "Audience, topic & preferred dates",
+        placeholder: "e.g. 120 MBA first-years, PM careers and product sense, any weekend in February",
+        sentTitle: "Request Sent!",
+        sentBody: "Thanks! I'll reach out to plan the session with you.",
+    },
+} as const
+
+export function ContactForm({ variant = "feedback" }: { variant?: keyof typeof COPY }) {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSubmitted, setIsSubmitted] = useState(false)
     const [error, setError] = useState("")
+    const copy = COPY[variant]
+    const Heading = variant === "college" ? "h3" : "h2"
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -17,7 +41,12 @@ export function ContactForm() {
         const formData = new FormData(e.currentTarget)
         const name = formData.get('name') as string
         const email = formData.get('email') as string
-        const message = formData.get('message') as string
+        let message = formData.get('message') as string
+        if (variant === "college") {
+            const college = String(formData.get('college') ?? '').trim()
+            const phone = String(formData.get('phone') ?? '').trim()
+            message = `[College session request]\nCollege / organisation: ${college}\nPhone: ${phone}\n\n${message}`
+        }
 
         try {
             const result = await submitContactForm({ name, email, message })
@@ -41,9 +70,9 @@ export function ContactForm() {
                         <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto text-green-600">
                             <CheckCircle2 size={48} />
                         </div>
-                        <h2 className="text-3xl font-bold">Message Sent!</h2>
+                        <Heading className="text-3xl font-bold">{copy.sentTitle}</Heading>
                         <p className="text-gray-600 dark:text-gray-400 max-w-xs mx-auto text-lg font-medium">
-                            Thanks for reaching out. I&apos;ll get back to you as soon as possible.
+                            {copy.sentBody}
                         </p>
                         <button
                             onClick={() => setIsSubmitted(false)}
@@ -55,9 +84,9 @@ export function ContactForm() {
                 ) : (
                     <>
                         <div className="mb-10">
-                            <h2 className="text-3xl font-bold mb-2">Send Feedback</h2>
+                            <Heading className="text-3xl font-bold mb-2">{copy.title}</Heading>
                             <p className="text-gray-500 dark:text-gray-400">
-                                Your feedback helps me improve Prodsnap for everyone.
+                                {copy.subtitle}
                             </p>
                         </div>
 
@@ -84,14 +113,46 @@ export function ContactForm() {
                                 />
                             </div>
 
+                            {variant === "college" && (
+                                <div className="space-y-2">
+                                    <label className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider ml-1">College / Organisation</label>
+                                    <input
+                                        name="college"
+                                        required
+                                        type="text"
+                                        maxLength={150}
+                                        className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-2xl px-6 py-4 text-base focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                        placeholder="e.g. IIM Bodh Gaya, Product Club"
+                                    />
+                                </div>
+                            )}
+
+                            {variant === "college" && (
+                                <div className="space-y-2">
+                                    <label className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider ml-1">Phone Number</label>
+                                    <input
+                                        name="phone"
+                                        required
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        maxLength={20}
+                                        pattern="[+]?[0-9 \(\)\-]{7,20}"
+                                        title="Digits only, with an optional + country code, e.g. +91 98765 43210"
+                                        className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-2xl px-6 py-4 text-base focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                        placeholder="+91 98765 43210"
+                                    />
+                                </div>
+                            )}
+
                             <div className="space-y-2">
-                                <label className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider ml-1">Message / Feedback</label>
+                                <label className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider ml-1">{copy.messageLabel}</label>
                                 <textarea
                                     name="message"
                                     required
                                     rows={5}
                                     className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-2xl px-6 py-4 text-base focus:ring-2 focus:ring-blue-500 transition-all outline-none resize-none"
-                                    placeholder="What's on your mind?"
+                                    placeholder={copy.placeholder}
                                 ></textarea>
                             </div>
 

@@ -38,7 +38,16 @@ const categoryColors: Record<string, string> = {
     'USER_BEHAVIOR': 'bg-purple-100 text-purple-700',
     'METRICS': 'bg-blue-100 text-blue-700',
     'STRATEGY': 'bg-amber-100 text-amber-700',
-    'GROWTH': 'bg-green-100 text-green-700'
+    'GROWTH': 'bg-green-100 text-green-700',
+    // Puzzles are derived from practice cases and carry the case category.
+    'CONSUMER_PRODUCT_DESIGN': 'bg-pink-100 text-pink-700',
+    'RCA': 'bg-red-100 text-red-700',
+    'GUESTIMATES': 'bg-cyan-100 text-cyan-700',
+    'AI_PRODUCT': 'bg-violet-100 text-violet-700',
+    'GTM': 'bg-orange-100 text-orange-700',
+    'GROWTH_RETENTION': 'bg-green-100 text-green-700',
+    'TECH_ACUMEN': 'bg-slate-100 text-slate-700',
+    'BEHAVIORAL': 'bg-teal-100 text-teal-700'
 }
 
 const difficultyColors: Record<string, string> = {
@@ -152,7 +161,7 @@ export function PuzzleGame({ puzzle, streak, hasAttempted, previousAttempt, isLo
                             Today's Puzzle
                         </div>
                         <span className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${categoryColors[puzzle.category] || 'bg-gray-100 text-gray-700'}`}>
-                            {puzzle.category.replace('_', ' ')}
+                            {puzzle.category.replaceAll('_', ' ')}
                         </span>
                         <div className="flex items-center gap-2">
                             <div className={`w-2 h-2 rounded-full ${difficultyColors[puzzle.difficulty]}`}></div>

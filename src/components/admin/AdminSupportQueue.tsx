@@ -81,6 +81,8 @@ export function AdminSupportQueue({ submissions }: AdminSupportQueueProps) {
                     const isExpanded = expandedIds.includes(c.id)
                     const isReplying = replyingTo === c.id
                     const isReplied = !!c.repliedAt
+                    // College session requests from /mentorship are tagged by ContactForm.
+                    const isCollege = c.message.startsWith('[College session request]')
 
                     return (
                         <div
@@ -94,6 +96,11 @@ export function AdminSupportQueue({ submissions }: AdminSupportQueueProps) {
                                 <div>
                                     <p className="text-sm font-black text-white flex items-center gap-2">
                                         {c.name}
+                                        {isCollege && (
+                                            <span className="bg-violet-500/20 text-violet-300 text-[10px] px-2 py-0.5 rounded-full">
+                                                College
+                                            </span>
+                                        )}
                                         {isReplied && (
                                             <span className="bg-green-500/20 text-green-400 text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
                                                 <CheckCircle2 size={10} /> Replied
@@ -115,8 +122,8 @@ export function AdminSupportQueue({ submissions }: AdminSupportQueueProps) {
                                 </div>
                             </div>
 
-                            <div className={`text-sm text-gray-300 leading-relaxed ${!isExpanded && !isReplying ? 'line-clamp-2' : ''}`}>
-                                &quot;{c.message}&quot;
+                            <div className={`text-sm text-gray-300 leading-relaxed whitespace-pre-wrap break-words ${!isExpanded && !isReplying ? 'line-clamp-2' : ''}`}>
+                                {isCollege ? c.message.replace('[College session request]\n', '') : <>&quot;{c.message}&quot;</>}
                             </div>
 
                             {(isExpanded || isReplying || isReplied) && (
