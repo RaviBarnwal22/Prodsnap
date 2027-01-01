@@ -10,7 +10,7 @@ import { getRubric } from '@/lib/ai/rubrics'
 import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap } from '@/lib/practice-answer'
 import { MIN_ANSWER_WORDS, SHORT_ANSWER_WORDS, MAX_ANSWER_CHARS, MAX_FOLLOWUP_REPLY_CHARS, FREE_REVISIONS_PER_CASE, MAX_CLARIFYING_QUESTION_CHARS } from '@/lib/constants'
 import { PracticeFeedbackModal } from './PracticeFeedbackModal'
-import { MentorSuggestionModal } from './MentorSuggestionModal'
+import { MentorSuggestionModal, mentorPromptSnoozed } from './MentorSuggestionModal'
 import { ErrorModal } from './ErrorModal'
 import { useAuth } from './AuthContext'
 
@@ -524,8 +524,7 @@ export function AnswerForm({
                         const countData = await countResponse.json()
                         setSubmissionCount(countData.count)
                         if (countData.shouldShowMentorSuggestion) {
-                            const lastDismissed = localStorage.getItem('mentorReminderDismissed')
-                            if (!lastDismissed || (Date.now() - parseInt(lastDismissed)) > 7 * 24 * 60 * 60 * 1000) {
+                            if (!mentorPromptSnoozed()) {
                                 setTimeout(() => setShowMentorSuggestion(true), 5000)
                             }
                         }
