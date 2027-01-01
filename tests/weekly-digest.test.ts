@@ -4,7 +4,7 @@ const { prisma, sendEmail } = vi.hoisted(() => ({
     prisma: {
         user: { findMany: vi.fn(), updateMany: vi.fn() },
         emailLog: { findMany: vi.fn() },
-        practiceQuestion: { findMany: vi.fn() },
+        practiceQuestion: { findMany: vi.fn(), findUnique: vi.fn() },
         dailyPuzzle: { findFirst: vi.fn() },
         blogPost: { findFirst: vi.fn() },
     },
@@ -17,7 +17,8 @@ vi.mock("@/lib/email", async () => {
 })
 
 import { unsubscribeToken, verifyUnsubscribeToken } from "@/lib/email-unsubscribe"
-import { sendWeeklyDigest, renderDigestHtml } from "@/lib/weekly-digest"
+import { sendWeeklyDigest, renderDigestHtml, buildDigestContent } from "@/lib/weekly-digest"
+import { openCaseIds } from "@/lib/practice-access"
 import { POST as unsubscribePOST } from "@/app/api/email/unsubscribe/route"
 import { GET as cronGET } from "@/app/api/cron/weekly-digest/route"
 
@@ -29,8 +30,10 @@ beforeEach(() => {
     process.env.UNSUBSCRIBE_SECRET = SECRET
     delete process.env.CRON_SECRET
     prisma.practiceQuestion.findMany.mockResolvedValue([
-        { id: "q1", title: "Design a <script> app", category: "AI_PRODUCT", description: "A case." },
+        { id: "q1", category: "AI_PRODUCT", difficulty: "Easy" },
     ])
+    prisma.practiceQuestion.findUnique.mockResolvedValue(
+        { id: "q1", title: "Design a <script> app", category: "AI_PRODUCT", description: "A case." })
     prisma.dailyPuzzle.findFirst.mockResolvedValue({ question: "Which metric?" })
     prisma.blogPost.findFirst.mockResolvedValue(null)
     prisma.emailLog.findMany.mockResolvedValue([])
@@ -104,6 +107,38 @@ describe("weekly digest cron", () => {
         process.env.CRON_SECRET = "right"
         const res = await cronGET(new Request("https://prodsnap.in/api/cron/weekly-digest", { headers: { authorization: "Bearer wrong" } }))
         expect(res.status).toBe(401)
+    })
+})
+
+describe("featured case", () => {
+    // Mirrors the practice pages: per category, sort by difficulty then id; only the first is open.
+    const cases = [
+        { id: "b-hard", category: "RCA", difficulty: "Hard" },
+        { id: "z-easy", category: "RCA", difficulty: "Easy" },
+        { id: "a-easy", category: "RCA", difficulty: "Easy" },
+        { id: "m-medium", category: "GTM", difficulty: "Medium" },
+        { id: "k-odd", category: "GTM", difficulty: "Unrated" },
+    ]
+
+    it("treats only the first case of each category as open", () => {
+        expect(openCaseIds(cases)).toEqual(["a-easy", "m-medium"])
+    })
+
+    it("never features a locked case, whichever week it is", async () => {
+        prisma.practiceQuestion.findMany.mockResolvedValue(cases)
+        const open = new Set(openCaseIds(cases))
+        for (let week = 0; week < 8; week++) {
+            await buildDigestContent(new Date(Date.UTC(2027, 0, 4 + week * 7)))
+        }
+        const featured = prisma.practiceQuestion.findUnique.mock.calls.map((c) => c[0].where.id)
+        expect(featured).toHaveLength(8)
+        expect(featured.every((id) => open.has(id))).toBe(true)
+        expect(new Set(featured).size).toBe(2) // and it rotates through all of them
+    })
+
+    it("does not rely on the isFree flag", async () => {
+        await buildDigestContent()
+        expect(JSON.stringify(prisma.practiceQuestion.findMany.mock.calls[0][0])).not.toContain("isFree")
     })
 })
 

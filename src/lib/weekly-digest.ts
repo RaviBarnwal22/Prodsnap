@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { sendEmail, esc, publicUrl } from "@/lib/email"
 import { unsubscribeToken } from "@/lib/email-unsubscribe"
+import { openCaseIds } from "@/lib/practice-access"
 
 // The weekly digest: one featured case, this week's first puzzle and the
 // latest article, sent to every user who has not opted out.
@@ -32,16 +33,21 @@ const teaser = (text: string, max = 260) => {
 }
 
 export async function buildDigestContent(now = new Date()): Promise<DigestContent> {
-    // Rotate through the free cases, one per calendar week, so the link works
-    // for every recipient whether or not they subscribe.
-    const freeCases = await prisma.practiceQuestion.findMany({
-        where: { isFree: true },
-        select: { id: true, title: true, category: true, description: true },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        take: 200,
+    // Rotate, one per calendar week, through the cases a non-paying user can
+    // actually open, so the button never lands a recipient on a locked page.
+    // That set comes from the practice pages' lock rule, not from `isFree`.
+    const allCases = await prisma.practiceQuestion.findMany({
+        select: { id: true, category: true, difficulty: true },
+        take: 2_000,
     })
+    const openIds = openCaseIds(allCases)
     const weekIndex = Math.floor(now.getTime() / WEEK)
-    const picked = freeCases.length ? freeCases[weekIndex % freeCases.length] : null
+    const picked = openIds.length
+        ? await prisma.practiceQuestion.findUnique({
+              where: { id: openIds[weekIndex % openIds.length] },
+              select: { id: true, title: true, category: true, description: true },
+          })
+        : null
 
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
     // Question only: the answer and explanation never leave the server before an attempt.
