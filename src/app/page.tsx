@@ -7,12 +7,12 @@
 export const maxDuration = 60
 
 import Link from "next/link"
-import Image from "next/image"
 import { Header } from "@/components/Header"
 import { Footer } from "@/components/Footer"
 import { ArrowRight, Sparkles, MessageSquare, BookOpen, Zap } from "lucide-react"
 import { InteractiveMicroCase } from "@/components/InteractiveMicroCase"
 import { HomeFAQ } from "@/components/HomeFAQ"
+import { HeroDemoPreview } from "@/components/HeroDemoPreview"
 import { CASE_COUNT_LABEL } from "@/lib/constants"
 
 export default function Home() {
@@ -54,30 +54,12 @@ export default function Home() {
                 </Link>
               </div>
 
-              {/* Right Side - Hero Image */}
+              {/* Right side: the case engine's output, in place of a stock photo.
+                  Shows the six-step scorecard before any scrolling; its button
+                  opens the live demo below on the same case. Desktop only: on a
+                  phone the live demo itself comes straight after the hero. */}
               <div className="relative hidden lg:block">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-gradient-to-r from-violet-500 to-blue-500 rounded-3xl blur-2xl opacity-20 scale-105" aria-hidden="true"></div>
-                  <div className="relative w-full max-w-md mx-auto aspect-[4/5] overflow-hidden rounded-3xl shadow-2xl border-4 border-white">
-                    {/* LCP image — priority:true, fetchpriority high, explicit dimensions for zero CLS */}
-                    <Image
-                      src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&h=750&fit=crop"
-                      alt="Product Manager practicing with Prodsnap"
-                      fill
-                      className="object-cover"
-                      priority
-                      sizes="(max-width: 1024px) 0px, 448px"
-                    />
-                  </div>
-
-                  {/* Stats card */}
-                  {/* Describes the product, not an outcome. The previous "95% Success
-                      Rate" had no data behind it and could not be substantiated. */}
-                  <div className="absolute -left-4 bottom-8 bg-gradient-to-r from-violet-600 to-blue-600 text-white p-4 rounded-2xl shadow-xl animate-float" style={{ animationDelay: '2s' }}>
-                    <p className="text-3xl font-black">6</p>
-                    <p className="text-sm opacity-80">Scored Dimensions</p>
-                  </div>
-                </div>
+                <HeroDemoPreview />
               </div>
             </div>
           </div>

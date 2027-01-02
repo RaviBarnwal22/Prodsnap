@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { Sparkles, ArrowRight, Loader2, RotateCcw, CheckCircle2, AlertTriangle, Target, Zap, Bot, Lock } from 'lucide-react'
 import { evaluateMicroCase } from '@/app/actions'
@@ -9,67 +9,7 @@ import { useAuth } from '@/components/AuthContext'
 import { FREE_ATTEMPT_LIMIT } from '@/lib/constants'
 import { getRubric } from '@/lib/ai/rubrics'
 import { countAnswerWords, joinSteps, scoreLabel } from '@/lib/practice-answer'
-
-interface MicroCaseItem {
-    id: string
-    brand: string
-    category: string
-    difficulty: string
-    title: string
-    framework: string
-    /** Rubric the step boxes follow and the answer is graded on (a key of RUBRICS). */
-    rubric: string
-    sampleAnswer: string
-    caseUrl: string
-}
-
-const MICRO_CASES: MicroCaseItem[] = [
-    {
-        id: 'netflix-discovery',
-        brand: 'Netflix',
-        category: 'Product Design',
-        difficulty: 'Easy',
-        title: 'Improve the discovery experience for first-time Netflix users.',
-        framework: 'CIRCLES Framework',
-        rubric: 'PRODUCT_DESIGN',
-        sampleAnswer: `1. Goal: Reduce drop-off in the first session by eliminating choice paralysis before a new subscriber ever presses play.
-2. Target Segment: New subscribers in their first week who have no watch history for the recommender to learn from.
-3. Key Pain Points: An endless grid with no signal, trailers that autoplay before intent is clear, and no sense of how long a commitment a series is.
-4. Proposed Solution: A three-title "Start Here" row picked from sign-up taste questions, each with a one-line reason it was chosen and a visible episode count.
-5. North Star Metric: Share of new subscribers who finish a first episode within 48 hours (aim for +15%).`,
-        caseUrl: '/practice/cmkee65df0001qtxrh6684fp8'
-    },
-    {
-        id: 'quick-commerce',
-        brand: 'Quick Commerce',
-        category: 'Root Cause Analysis',
-        difficulty: 'Medium',
-        title: 'Cancellations on Amazon\'s ten minute delivery spiked 8% during the evening peak. How do you diagnose it?',
-        framework: '5-Whys & Metric Tree',
-        rubric: 'RCA',
-        sampleAnswer: `1. Clarify Scope: Isolate by geography (single dark store vs city-wide), platform (iOS vs Android), and user cohort (new vs power users).
-2. Internal Funnel Analysis: Check if cancellation happens pre-packing (stockouts/SKU mismatch) or post-dispatch (delivery partner shortage).
-3. External Variables: Verify extreme weather, traffic gridlock, or a local event surge.
-4. Action Plan: Implement real-time dynamic delivery SLA buffer and auto-reassign nearest dark stores.
-5. Guardrail Metric: Dark store pick-and-pack turnaround time (< 4 mins).`,
-        caseUrl: '/practice'
-    },
-    {
-        id: 'fintech',
-        brand: 'Fintech',
-        category: 'Growth & Strategy',
-        difficulty: 'Medium',
-        title: 'Design an automated savings and budgeting app for households sharing one budget.',
-        framework: 'Jobs To Be Done (JTBD)',
-        rubric: 'PRODUCT_DESIGN',
-        sampleAnswer: `1. Core User Insight: These households save whatever is left after discretionary spending rather than saving first, which leads to an end-of-month cash crunch.
-2. Proposed Feature: A round-up vault that rounds every card and transfer payment up to the nearest whole unit and sweeps the surplus into a high-yield account.
-3. Social Anchor: A pooled family goal such as school fees or a holiday, with shared visibility across members.
-4. Monetization: 0.25% management fee on assets plus partner affiliate offers.
-5. Success Metric: 30-day savings retention and average monthly deposit per active household.`,
-        caseUrl: '/practice/cmkee65df0000qtxrdmu046lr'
-    }
-]
+import { MICRO_CASES, SELECT_DEMO_CASE_EVENT, type MicroCaseItem } from '@/lib/demo-cases'
 
 export function InteractiveMicroCase() {
     const [selectedCase, setSelectedCase] = useState<MicroCaseItem>(MICRO_CASES[0])
@@ -117,6 +57,22 @@ export function InteractiveMicroCase() {
         })
         if (errorMessage) setErrorMessage(null)
     }
+
+    // The hero preview card's "Try this case live" switches this demo to its case.
+    // State is only set inside the listener, never synchronously in the effect.
+    useEffect(() => {
+        const onSelect = (e: Event) => {
+            const id = (e as CustomEvent<string>).detail
+            const next = MICRO_CASES.find((c) => c.id === id)
+            if (!next) return
+            setSelectedCase(next)
+            setStepValues([])
+            setEvaluationResult(null)
+            setErrorMessage(null)
+        }
+        window.addEventListener(SELECT_DEMO_CASE_EVENT, onSelect)
+        return () => window.removeEventListener(SELECT_DEMO_CASE_EVENT, onSelect)
+    }, [])
 
     const handleReset = () => {
         setStepValues([])
