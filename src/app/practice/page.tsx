@@ -3,7 +3,7 @@ import { Metadata } from 'next'
 
 export const metadata: Metadata = {
     title: "Practice PM Case Studies | Prodsnap Engine",
-    description: "Solve 200+ product management case studies with real-time AI feedback. Practice product design, metrics, growth, and GTM strategy questions.",
+    description: `Solve ${CASE_COUNT_LABEL} product management case studies with real-time AI feedback. Practice product design, metrics, growth, and GTM strategy questions.`,
     keywords: ["PM Case Study Practice", "Product Sensing Questions", "Guesstimates Practice", "Product Design Interview", "Root Cause Analysis PM", "Product Management Mock Interview"],
     alternates: { canonical: "/practice" },
 }
@@ -16,7 +16,7 @@ import { Briefcase, BarChart3, TrendingUp, ArrowRight, Sparkles, ChevronLeft, Cp
 import { getUser, isAdmin as isAdminUser } from "@/lib/auth"
 import { SkillRadarChart } from "@/components/SkillRadarChart"
 import { getTotalAttemptCount, hasActiveSubscription } from "@/lib/subscription"
-import { FREE_ATTEMPT_LIMIT } from "@/lib/constants"
+import { FREE_ATTEMPT_LIMIT, CASE_COUNT_LABEL, SUBSCRIPTION_PRICE, formatPriceINR } from "@/lib/constants"
 import { Crown } from "lucide-react"
 import { SignInButton } from "@/components/SignInButton"
 
@@ -391,6 +391,9 @@ export default async function PracticePage({
                                         <p className="text-sm font-bold text-violet-900 dark:text-white">
                                             {attemptsRemaining} of {FREE_ATTEMPT_LIMIT} cases remaining
                                         </p>
+                                        <Link href="/pricing" className="text-xs font-bold text-violet-700 dark:text-violet-300 hover:underline">
+                                            Unlimited for {formatPriceINR(SUBSCRIPTION_PRICE)} a month
+                                        </Link>
                                     </div>
                                 </div>
                             )}

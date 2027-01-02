@@ -13,24 +13,9 @@ import { Footer } from "@/components/Footer"
 import { ArrowRight, Sparkles, MessageSquare, BookOpen, Zap } from "lucide-react"
 import { InteractiveMicroCase } from "@/components/InteractiveMicroCase"
 import { HomeFAQ } from "@/components/HomeFAQ"
+import { CASE_COUNT_LABEL } from "@/lib/constants"
 
 export default function Home() {
-  const testimonialPeople = [
-    {
-      img: "/shivam.jpg",
-      name: "Shivam",
-      role: "Product Lead",
-      quote: "The diverse product sense cases are incredibly relevant and thought-provoking.",
-      linkedin: "https://www.linkedin.com/in/barnwal3008/"
-    },
-    {
-      img: "/shweta.jpg",
-      name: "Shweta",
-      role: "Consultant",
-      quote: "The AI feedback is incredibly accurate!"
-    }
-  ]
-
   return (
     <div className="min-h-screen flex flex-col bg-white dark:bg-gray-950">
       <Header />
@@ -53,7 +38,7 @@ export default function Home() {
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-600 via-blue-600 to-cyan-500">AI interviewer that scores you</span>
                 </h1>
                 <p className="text-lg md:text-xl text-gray-600 dark:text-gray-300 max-w-xl mb-10 leading-relaxed font-medium lg:mx-0 mx-auto">
-                  Pick a case, answer it, and get a six-dimension scorecard with a model answer in seconds. Over 200 cases across 10 PM skills, including product management for AI.
+                  Pick a case, answer it, and get a six-dimension scorecard with a model answer in seconds. {CASE_COUNT_LABEL} cases across 10 PM skills, including product management for AI.
                 </p>
                 <div className="flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
                   <a href="#playground" className="bg-gradient-to-r from-violet-600 to-blue-600 text-white px-8 py-4 rounded-full font-black text-lg hover:shadow-xl hover:shadow-violet-500/30 transition-all flex items-center justify-center gap-2 group cursor-pointer">
@@ -61,9 +46,12 @@ export default function Home() {
                     Try Live Case Demo (Instant)
                   </a>
                   <Link href="/practice" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-2 border-gray-200 dark:border-gray-800 px-8 py-4 rounded-full font-bold text-lg hover:border-violet-400 dark:hover:border-violet-600 transition-all flex items-center justify-center gap-2">
-                    Browse 200+ Cases <ArrowRight size={20} />
+                    Browse {CASE_COUNT_LABEL} Cases <ArrowRight size={20} />
                   </Link>
                 </div>
+                <Link href="/how-it-works" className="inline-flex items-center gap-1.5 mt-6 text-sm font-bold text-violet-700 dark:text-violet-300 hover:underline">
+                  See the six dimensions every answer is scored on <ArrowRight size={14} />
+                </Link>
               </div>
 
               {/* Right Side - Hero Image */}
@@ -80,41 +68,6 @@ export default function Home() {
                       priority
                       sizes="(max-width: 1024px) 0px, 448px"
                     />
-                  </div>
-
-                  {/* Testimonial cards — deferred animation start */}
-                  <div className="absolute -left-12 top-20 bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 max-w-xs animate-float">
-                    <div className="flex items-center gap-3 mb-2">
-                      <Image src={testimonialPeople[0].img} alt="" width={40} height={40} className="rounded-full" loading="lazy" />
-                      <div>
-                        {testimonialPeople[0].linkedin ? (
-                          <a
-                            href={testimonialPeople[0].linkedin}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-bold text-sm hover:text-violet-600 transition-colors flex items-center gap-1"
-                          >
-                            {testimonialPeople[0].name}
-                            <span className="text-[10px] text-blue-500">in</span>
-                          </a>
-                        ) : (
-                          <p className="font-bold text-sm">{testimonialPeople[0].name}</p>
-                        )}
-                        <p className="text-xs text-violet-600">{testimonialPeople[0].role}</p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">&ldquo;{testimonialPeople[0].quote}&rdquo;</p>
-                  </div>
-
-                  <div className="absolute -right-8 bottom-32 bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 max-w-xs animate-float" style={{ animationDelay: '1s' }}>
-                    <div className="flex items-center gap-3 mb-2">
-                      <Image src={testimonialPeople[1].img} alt="" width={40} height={40} className="rounded-full" loading="lazy" />
-                      <div>
-                        <p className="font-bold text-sm">{testimonialPeople[1].name}</p>
-                        <p className="text-xs text-violet-600">{testimonialPeople[1].role}</p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">&ldquo;{testimonialPeople[1].quote}&rdquo;</p>
                   </div>
 
                   {/* Stats card */}
@@ -137,22 +90,22 @@ export default function Home() {
         <section className="py-3 md:py-6 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 overflow-hidden" aria-label="Platform features">
           <div className="flex animate-marquee whitespace-nowrap" aria-hidden="true">
             {[
-              { icon: "🎯", text: "Custom Framework Evaluation" },
+              { icon: "🎯", text: "Scored on Six Dimensions" },
               { icon: "🤖", text: "AI-Powered Real-Time Feedback" },
-              { icon: "📝", text: "100+ Product Sense Questions" },
-              { icon: "🎤", text: "Voice & Text Submissions" },
+              { icon: "📝", text: `${CASE_COUNT_LABEL} Real PM Cases` },
+              { icon: "🎤", text: "Type or Dictate Your Answer" },
               { icon: "📊", text: "Detailed Scoring & Analysis" },
-              { icon: "💡", text: "Expert-Curated Solutions" },
-              { icon: "🚀", text: "Unlimited Practice Sessions" },
+              { icon: "💡", text: "A Model Answer Written for Yours" },
+              { icon: "🚀", text: "Every Case Free to Read" },
               { icon: "📱", text: "Mobile-Friendly Interface" },
             ].concat([
-              { icon: "🎯", text: "Custom Framework Evaluation" },
+              { icon: "🎯", text: "Scored on Six Dimensions" },
               { icon: "🤖", text: "AI-Powered Real-Time Feedback" },
-              { icon: "📝", text: "100+ Product Sense Questions" },
-              { icon: "🎤", text: "Voice & Text Submissions" },
+              { icon: "📝", text: `${CASE_COUNT_LABEL} Real PM Cases` },
+              { icon: "🎤", text: "Type or Dictate Your Answer" },
               { icon: "📊", text: "Detailed Scoring & Analysis" },
-              { icon: "💡", text: "Expert-Curated Solutions" },
-              { icon: "🚀", text: "Unlimited Practice Sessions" },
+              { icon: "💡", text: "A Model Answer Written for Yours" },
+              { icon: "🚀", text: "Every Case Free to Read" },
               { icon: "📱", text: "Mobile-Friendly Interface" },
             ]).map((feature, i) => (
               <div key={i} className="flex items-center gap-2 md:gap-3 mx-4 md:mx-8 text-white">
@@ -194,7 +147,7 @@ export default function Home() {
                 <BookOpen size={32} />
               </div>
               <h3 className="text-2xl font-bold mb-4">The Case Library</h3>
-              <p className="text-gray-500 dark:text-gray-400 leading-relaxed font-medium mb-4">Over 200 cases across ten tracks, from product design and root cause analysis to a full track on building AI products.</p>
+              <p className="text-gray-500 dark:text-gray-400 leading-relaxed font-medium mb-4">{CASE_COUNT_LABEL} cases across ten tracks, from product design and root cause analysis to a full track on building AI products.</p>
               <Link href="/practice" className="inline-flex items-center gap-2 text-emerald-600 font-bold hover:underline group-hover:gap-3 transition-all">Browse the library <ArrowRight size={16} /></Link>
             </div>
           </div>

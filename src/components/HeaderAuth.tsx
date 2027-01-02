@@ -144,9 +144,9 @@ export function HeaderAuth() {
     if (session === null) {
         return (
             <div className="flex items-center gap-2">
-                <div className="hidden md:flex items-center gap-4">
+                <div className="hidden lg:flex items-center gap-4">
                     <div
-                        className="w-[86px] h-9 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse"
+                        className="w-[96px] xl:w-[170px] h-9 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse"
                         aria-hidden="true"
                     />
                 </div>
@@ -157,7 +157,7 @@ export function HeaderAuth() {
 
     return (
         <div className="flex items-center gap-2">
-            <div className="hidden md:flex items-center gap-4">
+            <div className="hidden lg:flex items-center gap-4">
                 {session.authenticated ? (
                     <div className="flex items-center gap-4">
                         {session.isAdmin && (
@@ -172,7 +172,14 @@ export function HeaderAuth() {
                         <AccountMenu displayName={session.displayName} />
                     </div>
                 ) : (
-                    <SignInButton className="bg-violet-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-violet-700 transition" />
+                    <div className="flex items-center gap-3">
+                        <SignInButton className="hidden xl:inline-block text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-violet-600 transition px-1 py-2">
+                            Sign in
+                        </SignInButton>
+                        <SignInButton className="bg-violet-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-violet-700 transition">
+                            Start free
+                        </SignInButton>
+                    </div>
                 )}
             </div>
             <MobileMenu

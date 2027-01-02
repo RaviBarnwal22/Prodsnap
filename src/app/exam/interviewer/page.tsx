@@ -41,7 +41,7 @@ const QUICK_QUESTIONS = [
   "How would you prioritise between those solutions?",
   "How would you measure success for this?",
   "What trade-offs do you see with your approach?",
-  "Can you give a concrete India-specific example?",
+  "Can you give a concrete example from a real product?",
   "What would you build in the first 30 days?",
   "How does this differ from what competitors are doing?",
 ]
@@ -362,11 +362,11 @@ export default function InterviewerHubPage() {
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-5 text-sm text-slate-200 resize-none focus:outline-none focus:border-purple-500 leading-relaxed placeholder-slate-600"
-                placeholder={`Notes for Q${candidateQ+1}:\n\n• First impression:\n• Structure quality:\n• India context:\n• Solution creativity:\n• Communication:\n\nOverall hiring signal:`}
+                placeholder={`Notes for Q${candidateQ+1}:\n\n• First impression:\n• Structure quality:\n• Market context:\n• Solution creativity:\n• Communication:\n\nOverall hiring signal:`}
               />
               {/* Scoring quick-fill */}
               <div className="grid grid-cols-5 gap-2 mt-4">
-                {['Problem Understanding', 'Structure', 'India Context', 'Solution Quality', 'Communication'].map((dim,i) => (
+                {['Problem Understanding', 'Structure', 'Market Context', 'Solution Quality', 'Communication'].map((dim,i) => (
                   <div key={i} className="bg-slate-900 border border-slate-800 rounded-lg p-2 text-center">
                     <p className="text-xs text-slate-500 mb-2 leading-tight">{dim}</p>
                     <div className="flex gap-1 justify-center">

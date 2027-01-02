@@ -62,7 +62,7 @@ export default async function SubscriptionPage() {
                         <p className="text-xs text-gray-400 mb-5">Previous plan ended {dateFmt(sub.endDate)}</p>
                     )}
                     <Link
-                        href="/practice"
+                        href="/pricing"
                         className="inline-flex items-center gap-2 bg-violet-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-violet-700 transition"
                     >
                         Go premium

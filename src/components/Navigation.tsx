@@ -32,10 +32,11 @@ function NavLink({ href, children }: NavLinkProps) {
 
 export function Navigation() {
     return (
-        <nav className="hidden md:flex gap-8 text-[13px] font-bold uppercase tracking-wider">
+        <nav className="hidden lg:flex gap-6 xl:gap-8 text-[13px] font-bold uppercase tracking-wider">
             <NavLink href="/practice">Case Simulator</NavLink>
             <NavLink href="/playground">Playground</NavLink>
             <NavLink href="/mentorship">Mentorship</NavLink>
+            <NavLink href="/pricing">Pricing</NavLink>
             <NavLink href="/community">Community & Blogs</NavLink>
         </nav>
     )

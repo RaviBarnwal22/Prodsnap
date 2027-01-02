@@ -8,7 +8,7 @@ import { Mic, MicOff, CheckCircle2, Info, Sparkles, BarChart3, MessageSquare, Ar
 import type { AIEvaluationResponse } from '@/lib/ai/engine'
 import { getRubric } from '@/lib/ai/rubrics'
 import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap, formFromText } from '@/lib/practice-answer'
-import { MIN_ANSWER_WORDS, SHORT_ANSWER_WORDS, MAX_ANSWER_CHARS, MAX_FOLLOWUP_REPLY_CHARS, FREE_REVISIONS_PER_CASE, MAX_CLARIFYING_QUESTION_CHARS } from '@/lib/constants'
+import { MIN_ANSWER_WORDS, SHORT_ANSWER_WORDS, MAX_ANSWER_CHARS, MAX_FOLLOWUP_REPLY_CHARS, FREE_REVISIONS_PER_CASE, MAX_CLARIFYING_QUESTION_CHARS, GUEST_INTERVIEWER_DAILY_LIMIT, FREE_INTERVIEWER_QUESTIONS_PER_CASE, FREE_HINTS_PER_CASE } from '@/lib/constants'
 import { PracticeFeedbackModal } from './PracticeFeedbackModal'
 import { MentorSuggestionModal, mentorPromptSnoozed } from './MentorSuggestionModal'
 import { ErrorModal } from './ErrorModal'
@@ -202,9 +202,9 @@ export function AnswerForm({
     const [floatingChatOpen, setFloatingChatOpen] = useState(false)
 
     const questionsAsked = chatMessages.filter(m => m.role === 'user').length
-    const chatLimit = !userId ? 5 : isPremium ? Infinity : 10
+    const chatLimit = !userId ? GUEST_INTERVIEWER_DAILY_LIMIT : isPremium ? Infinity : FREE_INTERVIEWER_QUESTIONS_PER_CASE
     const chatAtLimit = questionsAsked >= chatLimit
-    const hintLimit = isPremium ? Infinity : 3
+    const hintLimit = isPremium ? Infinity : FREE_HINTS_PER_CASE
     const starterQuestions = rubric.clarifyingQuestions.filter(q => !chatMessages.some(m => m.role === 'user' && m.text === q))
 
     // Auto-scroll chat messages to bottom
@@ -1108,7 +1108,7 @@ export function AnswerForm({
             className="bg-violet-600 text-white px-3 py-1 rounded-lg text-[10px] font-black disabled:opacity-30 flex items-center gap-1"
         >
             {!userId && <Lock size={10} />}
-            {isPremium ? "Get Hint" : (hintCount === 0 ? "Get Hint" : `${Math.max(0, 3 - hintCount)} Hints Left`)}
+            {isPremium ? "Get Hint" : (hintCount === 0 ? "Get Hint" : `${Math.max(0, FREE_HINTS_PER_CASE - hintCount)} Hints Left`)}
         </button>
     )
 

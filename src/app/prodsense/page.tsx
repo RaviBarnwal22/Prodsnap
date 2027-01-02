@@ -52,7 +52,7 @@ export default async function ProdsensePage() {
                             Product <span className="bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-red-500">Puzzles</span>
                         </h1>
                         <p className="text-xl text-gray-600 dark:text-gray-400 leading-relaxed max-w-2xl mx-auto mb-4">
-                            One puzzle. Every day. Build your product intuition through bite-sized challenges from real Indian tech scenarios.
+                            One puzzle. Every day. Build your product intuition through bite-sized challenges from real tech product scenarios.
                         </p>
                         <p className="text-sm text-gray-500">
                             Solve today's puzzle before midnight to keep your streak alive! 🔥
@@ -144,7 +144,7 @@ export default async function ProdsensePage() {
                                     <Brain className="text-blue-600" size={28} />
                                 </div>
                                 <h3 className="text-xl font-bold mb-3">Daily Puzzle</h3>
-                                <p className="text-gray-500 text-sm">A fresh product scenario drops every midnight. Real dilemmas from Indian tech companies.</p>
+                                <p className="text-gray-500 text-sm">A fresh product scenario drops every midnight. Real dilemmas from tech products.</p>
                             </div>
                             <div className="bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 text-center group hover:shadow-xl transition-all">
                                 <div className="w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
@@ -158,7 +158,7 @@ export default async function ProdsensePage() {
                                     <Users className="text-green-600" size={28} />
                                 </div>
                                 <h3 className="text-xl font-bold mb-3">Compete</h3>
-                                <p className="text-gray-500 text-sm">Climb the leaderboard. Compare your product sense with thousands of PM aspirants.</p>
+                                <p className="text-gray-500 text-sm">Climb the leaderboard. Compare your product sense with other PM aspirants.</p>
                             </div>
                         </div>
                     </div>

@@ -354,7 +354,10 @@ export function InteractiveMicroCase() {
                             </div>
 
                             <div className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40">
-                                <p className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">Score by step</p>
+                                <div className="flex items-baseline justify-between gap-3 mb-3">
+                                    <p className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">Score by step</p>
+                                    <Link href="/how-it-works" className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline">How scoring works</Link>
+                                </div>
                                 <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
                                     {steps.map((step, i) => {
                                         const raw = Number(evaluationResult.scores?.[step.key])
@@ -449,7 +452,7 @@ export function InteractiveMicroCase() {
 
                             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-gray-100 dark:border-gray-800">
                                 <p className="text-xs text-gray-500 dark:text-gray-400 text-center sm:text-left">
-                                    Want voice interview simulations, timed mocks, and 150+ real company cases?
+                                    The full case adds the AI interviewer: ask it clarifying questions before you answer, then revise and resubmit.
                                 </p>
                                 <Link
                                     href={selectedCase.caseUrl}

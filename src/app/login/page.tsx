@@ -478,8 +478,8 @@ export default function LoginPage() {
                     </h2>
 
                     <p className="text-xl text-white/80 mb-12 leading-relaxed">
-                        Join thousands of aspiring PMs practicing with AI-powered feedback
-                        and expert-curated case studies.
+                        Practise real PM cases and get scored by an AI interviewer
+                        on six dimensions, in seconds.
                     </p>
 
                     <div className="space-y-4">

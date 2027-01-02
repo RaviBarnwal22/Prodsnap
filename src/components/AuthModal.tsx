@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { checkUserExists } from '@/app/actions'
 import { readLastEmail, rememberEmail } from '@/lib/last-email'
+import { FREE_ATTEMPT_LIMIT } from '@/lib/constants'
 
 interface AuthModalProps {
     isOpen: boolean
@@ -256,15 +257,15 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                     </div>
                     <div className="text-center mb-8">
                         <h2 className="text-3xl font-black mb-2 tracking-tight">
-                            {step === 'email' && 'Sign In'}
+                            {step === 'email' && 'Sign in or sign up'}
                             {step === 'login' && 'Welcome Back'}
                             {step === 'signup' && 'Create Account'}
                             {step === 'otp' && 'Verify Email'}
                         </h2>
                         <p className="text-gray-500 dark:text-gray-400 font-medium">
-                            {step === 'email' && 'Enter your email to get started.'}
+                            {step === 'email' && 'Enter your email. We will ask for your password, or set up your free account.'}
                             {step === 'login' && `Enter your password for ${email}`}
-                            {step === 'signup' && 'Join the community of 10k+ PMs.'}
+                            {step === 'signup' && `Free to start: ${FREE_ATTEMPT_LIMIT} AI-scored cases, no card needed.`}
                             {step === 'otp' && `We sent an 8-digit code to ${email}`}
                         </p>
                     </div>

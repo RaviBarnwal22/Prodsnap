@@ -1,6 +1,9 @@
 'use client'
 
-import { FREE_ATTEMPT_LIMIT } from '@/lib/constants'
+import { FREE_ATTEMPT_LIMIT, SUBSCRIPTION_PRICE, formatPriceINR } from '@/lib/constants'
+
+// Rendered from the same constant the order route charges, so they cannot drift.
+const PRICE = formatPriceINR(SUBSCRIPTION_PRICE)
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { X, Crown, Check, Zap, BookOpen, Trophy, Sparkles, Loader2, PartyPopper } from 'lucide-react'
@@ -18,7 +21,7 @@ const features = [
     { icon: BookOpen, text: "Unlimited case practice across all categories" },
     { icon: Zap, text: "AI-powered instant feedback on every answer" },
     { icon: Trophy, text: "Unlimited revisions, so every score can climb" },
-    { icon: Sparkles, text: "Priority access to new content & features" },
+    { icon: Sparkles, text: "Unlimited interviewer questions and hints" },
 ]
 
 import { createPortal } from 'react-dom'
@@ -150,10 +153,10 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                             {/* Price */}
                             <div className="text-center mb-8">
                                 <div className="flex items-baseline justify-center gap-1">
-                                    <span className="text-5xl font-black text-gray-900 dark:text-white">₹199</span>
+                                    <span className="text-5xl font-black text-gray-900 dark:text-white">{PRICE}</span>
                                     <span className="text-gray-500 font-medium">/month</span>
                                 </div>
-                                <p className="text-sm text-gray-400 mt-2">Cancel anytime • No hidden charges</p>
+                                <p className="text-sm text-gray-400 mt-2">One payment for a month • Does not renew automatically</p>
                             </div>
 
                             {/* Features */}
@@ -191,7 +194,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                     <>
                         <div className="bg-gradient-to-r from-violet-600 to-indigo-600 p-6 text-white">
                             <h2 className="text-xl font-bold">Select Payment Method</h2>
-                            <p className="text-white/80 text-sm">₹199 / month • Instant Activation</p>
+                            <p className="text-white/80 text-sm">{PRICE} / month • Instant Activation</p>
                         </div>
 
                         <div className="p-6">
@@ -203,7 +206,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                                             <p className="font-bold text-gray-900 dark:text-white">Online Payment (Instant)</p>
                                             <p className="text-xs text-gray-500">Google Pay, PhonePe, Paytm, Cards & UPI</p>
                                         </div>
-                                        <span className="font-black text-xl text-violet-600 dark:text-violet-400">₹199</span>
+                                        <span className="font-black text-xl text-violet-600 dark:text-violet-400">{PRICE}</span>
                                     </div>
                                     <button
                                         onClick={handleCashfreePayment}
@@ -218,7 +221,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                                         ) : (
                                             <>
                                                 <Zap size={18} />
-                                                Pay ₹199 via Cashfree
+                                                Pay {PRICE} via Cashfree
                                             </>
                                         )}
                                     </button>
@@ -253,7 +256,7 @@ export function PremiumUpgradeModal({ isOpen, onClose, category, attemptsUsed = 
                             </p>
                             <ul className="text-sm text-amber-800 dark:text-amber-200 space-y-1">
                                 <li>• Your Premium access is live right now — no waiting</li>
-                                <li>• A receipt has been emailed to {userEmail}</li>
+                                <li>• A receipt has been emailed to {userEmail || 'your email address'}</li>
                                 <li>• Unlimited scored answers and revisions are now on</li>
                             </ul>
                         </div>

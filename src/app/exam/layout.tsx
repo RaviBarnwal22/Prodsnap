@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 export const metadata: Metadata = {
     title: "PM Qualification Test | AI-Evaluated Product Manager Assessment",
     description:
-        "Take the Prodsnap PM Qualification Test — timed product sense, metrics and strategy questions set in real Indian tech scenarios, evaluated instantly by AI.",
+        "Take the Prodsnap PM Qualification Test — timed product sense, metrics and strategy questions set in real scenarios from global tech companies, evaluated instantly by AI.",
     keywords: [
         "PM qualification test",
         "product manager assessment",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
         url: "https://prodsnap.in/exam",
         title: "PM Qualification Test | AI-Evaluated Product Manager Assessment",
         description:
-            "Timed product sense, metrics and strategy questions from real Indian tech scenarios, evaluated instantly by AI.",
+            "Timed product sense, metrics and strategy questions from real global tech scenarios, evaluated instantly by AI.",
     },
 }
 

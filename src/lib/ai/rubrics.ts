@@ -84,7 +84,7 @@ const discovery = (guidance: string, copy: StepCopy): RubricDimension => ({
 const DESIGN: Rubric = {
     framework: 'CIRCLES',
     dimensions: [
-        discovery('Clarifying questions asked in the Interviewer Hub, constraints established, and a sharp restatement of the goal before designing.', {
+        discovery('A sharp restatement of the goal, the constraints, and the assumptions made before designing, whether established by clarifying questions in the Interviewer Hub or stated in the answer itself.', {
             label: 'Goal & scope',
             hint: 'Restate the problem, name the business goal, and say what you are assuming before you design anything.',
             example: 'e.g. The goal is to grow weekly podcast listening among people who only play music today. I will assume mobile, all markets, and no new content deals.',
@@ -175,7 +175,7 @@ const AI_PRODUCT: Rubric = {
 const METRICS: Rubric = {
     framework: 'Goal → Signals → Metrics (HEART / AARRR where it fits)',
     dimensions: [
-        discovery('What was clarified about the product goal and stage before choosing metrics, including via the Interviewer Hub.', {
+        discovery('What was clarified or stated about the product goal and stage before choosing metrics, in the Interviewer Hub or in the answer itself.', {
             label: 'Goal & context',
             hint: 'Clarify what the product is for and what stage it is at before choosing metrics.',
             example: 'e.g. Group ordering is new and exists to win office lunch orders, so for now adoption matters more than revenue.',
@@ -228,7 +228,7 @@ const METRICS: Rubric = {
 const RCA: Rubric = {
     framework: 'Structured Root Cause Analysis',
     dimensions: [
-        discovery('Questions asked to pin down the metric, magnitude, window and scope before hypothesising. Jumping to causes without this is a serious flaw.', {
+        discovery('The metric, magnitude, window and scope pinned down before hypothesising, by asking the interviewer or by stating them in the answer. Jumping to causes without this is a serious flaw.', {
             label: 'Clarify the drop',
             hint: 'Pin down the metric, how big the drop is, since when and where, before guessing at causes.',
             example: 'e.g. Daily orders fell 15% week over week, starting Tuesday, on both iOS and Android, in every region.',

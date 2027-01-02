@@ -30,6 +30,7 @@ export function Footer() {
                             <li><Link href="/prodsense" className="hover:text-violet-600 transition">Daily Product Sense Puzzle</Link></li>
                             <li><Link href="/how-it-works" className="hover:text-violet-600 transition">How the AI Scores You</Link></li>
                             <li><Link href="/mentorship" className="hover:text-violet-600 transition">1:1 Mentorship</Link></li>
+                            <li><Link href="/pricing" className="hover:text-violet-600 transition">Pricing</Link></li>
                         </ul>
                     </div>
 

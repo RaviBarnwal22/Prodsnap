@@ -242,7 +242,7 @@ export default function ExamPage() {
           <Shield size={14}/> Proctored Assessment
         </div>
         <h1 className="text-3xl font-bold mb-2">PM Qualification Test</h1>
-        <p className="text-slate-400 mb-8">Powered by Prodsnap.in · AI-Evaluated · India-Context</p>
+        <p className="text-slate-400 mb-8">Powered by Prodsnap · AI-Evaluated · Global tech scenarios</p>
         <div className="grid grid-cols-3 gap-4 mb-8 text-sm">
           {[
             { icon: <Clock size={20}/>,         label: '3 Questions',  sub: '50 min total' },

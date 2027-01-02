@@ -5,6 +5,7 @@ import "./globals.css";
 import ClientProviders from "@/components/ClientProviders";
 import { SiteStructuredData } from "@/components/SiteStructuredData";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { CASE_COUNT_LABEL } from "@/lib/constants";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,7 +16,7 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   metadataBase: new URL("https://prodsnap.in"),
   title: "AI PM Interview Practice | Get Scored on Real Cases | Prodsnap",
-  description: "Answer real PM cases and get scored by an AI interviewer on six dimensions in seconds, with a model answer every time. Over 200 cases, including AI product management.",
+  description: `Answer real PM cases and get scored by an AI interviewer on six dimensions in seconds, with a model answer every time. ${CASE_COUNT_LABEL} cases, including AI product management.`,
   keywords: [
     "AI PM interview practice",
     "AI product manager interview questions",
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://prodsnap.in",
     title: "Prodsnap | The AI Interviewer for Product Managers",
-    description: "Answer a real PM case and get a six-dimension scorecard in seconds. Over 200 cases from global tech, including AI product management.",
+    description: `Answer a real PM case and get a six-dimension scorecard in seconds. ${CASE_COUNT_LABEL} cases from global tech, including AI product management.`,
     siteName: "Prodsnap",
     images: [
       {
@@ -55,7 +56,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Prodsnap | The AI Interviewer for Product Managers",
-    description: "Answer a real PM case, get scored on six dimensions in seconds. Over 200 cases, including AI product management.",
+    description: `Answer a real PM case, get scored on six dimensions in seconds. ${CASE_COUNT_LABEL} cases, including AI product management.`,
     images: ["/og-image.png"],
   },
   robots: {

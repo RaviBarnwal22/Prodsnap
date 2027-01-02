@@ -90,7 +90,7 @@ export const PRODUCT_SENSE_PROMPT = (input: EvaluationPromptInput) => {
 Reward an answer that visibly builds on those facts and narrows its scope accordingly.
 Penalise an answer that ignores them, and penalise it heavily if it CONTRADICTS something the interviewer stated. A candidate told the budget is fixed who then proposes an expensive build has failed to listen, however good the writing is.
 Also judge the questions themselves: sharp, decision-changing questions score well; generic or already-answered ones do not.`
-    : '\n**Interviewer Hub**: Not used for this submission. Do NOT penalise the candidate for the absence of clarifying questions; judge discovery from how well the written answer frames the problem and states its own assumptions.';
+    : '\n**Interviewer Hub**: Not used for this submission. Do NOT penalise the candidate for the absence of clarifying questions, and do not list it as a weakness; judge discovery from how well the written answer frames the problem and states its own assumptions. If assumptions are missing, say "state your assumptions", not "ask clarifying questions".';
 
   // Asked after the answer, so it is evidence of how the candidate thinks under
   // pressure, not of discovery. Optional: the candidate may skip it.

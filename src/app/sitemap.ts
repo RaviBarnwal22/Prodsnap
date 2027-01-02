@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/prodsense`, changeFrequency: "daily" as const, priority: 0.7 },
     ...PLAYGROUND_CATEGORIES.map((c) => ({ url: `${baseUrl}/playground/${c.slug}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: `${baseUrl}/how-it-works`, changeFrequency: "monthly" as const, priority: 0.8 },
+    { url: `${baseUrl}/pricing`, changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${baseUrl}/about`, changeFrequency: "monthly" as const, priority: 0.6 },
     { url: `${baseUrl}/community`, changeFrequency: "monthly" as const, priority: 0.6 },
     { url: `${baseUrl}/exam`, changeFrequency: "monthly" as const, priority: 0.7 },

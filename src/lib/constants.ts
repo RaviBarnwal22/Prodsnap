@@ -2,6 +2,16 @@
 export const FREE_ATTEMPT_LIMIT = 5
 export const SUBSCRIPTION_PRICE = 199
 
+// The case count shown in copy (homepage, About, metadata, blog CTA). One value,
+// rounded DOWN from the live count (279 on 2027-01-02), so every page agrees
+// and none overstates. Raise it when the library passes the next multiple of 10.
+export const CASE_COUNT_LABEL = "270+"
+
+// What a signed-in free user gets in the Interviewer Hub per case. Premium has
+// no limit. Shown on /pricing, so it must match what the answer form allows.
+export const FREE_INTERVIEWER_QUESTIONS_PER_CASE = 10
+export const FREE_HINTS_PER_CASE = 3
+
 // Homepage live demo: how many AI evaluations a signed-out visitor gets per day,
 // counted per network address rather than per account. Enough to prove the
 // product works, small enough that scripting it is pointless.

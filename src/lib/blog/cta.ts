@@ -1,4 +1,4 @@
-import { FREE_ATTEMPT_LIMIT, SUBSCRIPTION_PRICE } from "@/lib/constants"
+import { CASE_COUNT_LABEL, FREE_ATTEMPT_LIMIT, SUBSCRIPTION_PRICE } from "@/lib/constants"
 
 // Call-to-action blocks the author drops into an article. Stored in the HTML
 // as <div data-cta="<type>"></div> and rendered as a component, so the copy
@@ -25,9 +25,9 @@ export const BLOG_CTAS = {
         label: "Prodsnap subscription",
         eyebrow: "Go unlimited",
         title: `Unlimited AI-graded PM cases for ₹${SUBSCRIPTION_PRICE} a month`,
-        body: "Over 200 cases across product sense, metrics, strategy and AI product management, each with instant feedback.",
-        button: "Start practicing",
-        href: "/practice",
+        body: `${CASE_COUNT_LABEL} cases across product sense, metrics, strategy and AI product management, each with instant feedback.`,
+        button: "See pricing",
+        href: "/pricing",
     },
     mentorship: {
         label: "1:1 mentorship",

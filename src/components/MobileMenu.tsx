@@ -37,11 +37,12 @@ export function MobileMenu({ isLoggedIn, isAdmin, userName }: MobileMenuProps) {
         { name: 'Case Simulator', href: '/practice' },
         { name: 'Playground', href: '/playground' },
         { name: 'Mentorship', href: '/mentorship' },
+        { name: 'Pricing', href: '/pricing' },
         { name: 'Community & Blogs', href: '/community' },
     ]
 
     return (
-        <div className="md:hidden">
+        <div className="lg:hidden">
             <button
                 onClick={toggleMenu}
                 className="p-2 text-gray-600 dark:text-gray-300 hover:text-violet-600 transition"
@@ -141,7 +142,15 @@ export function MobileMenu({ isLoggedIn, isAdmin, userName }: MobileMenuProps) {
                             <SignInButton
                                 onClick={toggleMenu}
                                 className="block w-full text-center py-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-2xl font-bold hover:shadow-lg hover:shadow-violet-500/30 transition-all"
-                            />
+                            >
+                                Start free
+                            </SignInButton>
+                            <SignInButton
+                                onClick={toggleMenu}
+                                className="block w-full text-center py-3 text-sm font-bold text-gray-700 dark:text-gray-200 hover:text-violet-600 transition-colors"
+                            >
+                                Already have an account? Sign in
+                            </SignInButton>
                             <Link
                                 href="/admin/login"
                                 onClick={toggleMenu}

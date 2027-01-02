@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 export const metadata: Metadata = {
     title: "About Prodsnap | AI-Powered PM Interview Preparation",
     description: "Prodsnap turns PM interview prep from a guessing game into a feedback loop. Learn how our AI evaluates your product sense, metrics and RCA answers against the frameworks top tech companies actually use.",
-    keywords: ["about Prodsnap","PM interview preparation platform","AI PM interview practice","product management training India"],
+    keywords: ["about Prodsnap","PM interview preparation platform","AI PM interview practice","product management interview practice"],
     alternates: { canonical: "/about" },
     openGraph: {
         url: "https://prodsnap.in/about",
@@ -17,6 +17,7 @@ import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { Briefcase, BarChart3, TrendingUp, Cpu, Rocket, Users, Search, Calculator, Sparkles, Target, Zap, Globe, CheckCircle2, Linkedin } from 'lucide-react';
 import Link from 'next/link';
+import { CASE_COUNT_LABEL, FREE_ATTEMPT_LIMIT } from '@/lib/constants';
 
 export default function AboutPage() {
     const categories = [
@@ -25,7 +26,7 @@ export default function AboutPage() {
             key: "CONSUMER_PRODUCT_DESIGN",
             icon: <Briefcase size={24} />,
             color: "text-blue-600",
-            description: "Master the art of designing products for the next billion users. This track covers everything from hyperlocal Indian logistics to vernacular fintech solutions."
+            description: "Master the art of designing products for the next billion users. This track covers everything from ten-minute delivery to fintech for people new to banking."
         },
         {
             label: "Success Metrics",
@@ -124,7 +125,7 @@ export default function AboutPage() {
                                     <div className="flex flex-col gap-3 mt-4">
                                         <div className="flex items-center gap-3">
                                             <CheckCircle2 className="text-green-500 flex-shrink-0" size={20} />
-                                            <span>Practice with 100+ real-world case studies</span>
+                                            <span>Practice with {CASE_COUNT_LABEL} real-world case studies</span>
                                         </div>
 
                                         <div className="flex items-center gap-3">
@@ -154,7 +155,7 @@ export default function AboutPage() {
                                         <Globe size={24} />
                                     </div>
                                     <h3 className="font-bold text-gray-900 dark:text-white mb-2">Relevance</h3>
-                                    <p className="text-sm text-gray-500">Cases tailored for global and Indian markets.</p>
+                                    <p className="text-sm text-gray-500">Cases built on products PMs know anywhere in the world.</p>
                                 </div>
                                 <div className="bg-gray-50 dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center hover:-translate-y-1 transition-transform mt-8">
                                     <div className="w-12 h-12 bg-orange-100 text-orange-600 rounded-2xl flex items-center justify-center mb-4">
@@ -199,7 +200,7 @@ export default function AboutPage() {
                         <div className="relative z-10">
                             <h2 className="text-3xl md:text-5xl font-black mb-6">Ready to Crack Your PM Interview?</h2>
                             <p className="text-lg md:text-xl opacity-90 mb-10 max-w-2xl mx-auto">
-                                Join thousands of aspiring Product Managers who are leveling up their skills with Prodsnap.
+                                Start with {FREE_ATTEMPT_LIMIT} AI-scored cases, free. No card needed.
                             </p>
                             <Link href="/practice" className="inline-block bg-white text-violet-600 px-10 py-4 rounded-full font-black text-lg hover:bg-gray-50 hover:scale-105 transition-all shadow-xl">
                                 Start practicing with AI simulator for free
