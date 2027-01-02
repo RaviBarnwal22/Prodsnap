@@ -7,6 +7,8 @@ import { evaluateMicroCase } from '@/app/actions'
 import { AIEvaluationResponse } from '@/lib/ai/engine'
 import { useAuth } from '@/components/AuthContext'
 import { FREE_ATTEMPT_LIMIT } from '@/lib/constants'
+import { getRubric } from '@/lib/ai/rubrics'
+import { countAnswerWords, joinSteps, scoreLabel } from '@/lib/practice-answer'
 
 interface MicroCaseItem {
     id: string
@@ -15,6 +17,8 @@ interface MicroCaseItem {
     difficulty: string
     title: string
     framework: string
+    /** Rubric the step boxes follow and the answer is graded on (a key of RUBRICS). */
+    rubric: string
     sampleAnswer: string
     caseUrl: string
 }
@@ -27,6 +31,7 @@ const MICRO_CASES: MicroCaseItem[] = [
         difficulty: 'Easy',
         title: 'Improve the discovery experience for first-time Netflix users.',
         framework: 'CIRCLES Framework',
+        rubric: 'PRODUCT_DESIGN',
         sampleAnswer: `1. Goal: Reduce drop-off in the first session by eliminating choice paralysis before a new subscriber ever presses play.
 2. Target Segment: New subscribers in their first week who have no watch history for the recommender to learn from.
 3. Key Pain Points: An endless grid with no signal, trailers that autoplay before intent is clear, and no sense of how long a commitment a series is.
@@ -41,6 +46,7 @@ const MICRO_CASES: MicroCaseItem[] = [
         difficulty: 'Medium',
         title: 'Cancellations on Amazon\'s ten minute delivery spiked 8% during the evening peak. How do you diagnose it?',
         framework: '5-Whys & Metric Tree',
+        rubric: 'RCA',
         sampleAnswer: `1. Clarify Scope: Isolate by geography (single dark store vs city-wide), platform (iOS vs Android), and user cohort (new vs power users).
 2. Internal Funnel Analysis: Check if cancellation happens pre-packing (stockouts/SKU mismatch) or post-dispatch (delivery partner shortage).
 3. External Variables: Verify extreme weather, traffic gridlock, or a local event surge.
@@ -55,6 +61,7 @@ const MICRO_CASES: MicroCaseItem[] = [
         difficulty: 'Medium',
         title: 'Design an automated savings and budgeting app for households sharing one budget.',
         framework: 'Jobs To Be Done (JTBD)',
+        rubric: 'PRODUCT_DESIGN',
         sampleAnswer: `1. Core User Insight: These households save whatever is left after discretionary spending rather than saving first, which leads to an end-of-month cash crunch.
 2. Proposed Feature: A round-up vault that rounds every card and transfer payment up to the nearest whole unit and sweeps the surplus into a high-yield account.
 3. Social Anchor: A pooled family goal such as school fees or a holiday, with shared visibility across members.
@@ -66,7 +73,12 @@ const MICRO_CASES: MicroCaseItem[] = [
 
 export function InteractiveMicroCase() {
     const [selectedCase, setSelectedCase] = useState<MicroCaseItem>(MICRO_CASES[0])
-    const [answerText, setAnswerText] = useState('')
+    // One box per rubric step, as on a full case. They are joined into one
+    // answer with the step headings, which is what the grader reads.
+    const [stepValues, setStepValues] = useState<string[]>([])
+    const steps = getRubric(selectedCase.rubric).dimensions
+    const answerText = joinSteps(steps.map((st) => st.label), stepValues)
+    const answerWords = countAnswerWords(answerText)
     const [isLoading, setIsLoading] = useState(false)
     const [evaluationResult, setEvaluationResult] = useState<AIEvaluationResponse | null>(null)
     const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -91,13 +103,23 @@ export function InteractiveMicroCase() {
 
     const handleSelectCase = (c: MicroCaseItem) => {
         setSelectedCase(c)
-        setAnswerText('')
+        setStepValues([])
         setEvaluationResult(null)
         setErrorMessage(null)
     }
 
+    const updateStep = (i: number, value: string) => {
+        if (value.trim().length > 0) markDemoStarted()
+        setStepValues((prev) => {
+            const next = [...prev]
+            next[i] = value
+            return next
+        })
+        if (errorMessage) setErrorMessage(null)
+    }
+
     const handleReset = () => {
-        setAnswerText('')
+        setStepValues([])
         setEvaluationResult(null)
         setErrorMessage(null)
         setGuestTriesLeft(null)
@@ -106,8 +128,8 @@ export function InteractiveMicroCase() {
     }
 
     const handleEvaluate = async () => {
-        if (!answerText.trim() || answerText.trim().length < 15) {
-            setErrorMessage('Please type at least a couple of sentences to run AI evaluation.')
+        if (answerWords < 5) {
+            setErrorMessage('Write a sentence or two in at least one step to run the AI evaluation.')
             return
         }
 
@@ -116,7 +138,7 @@ export function InteractiveMicroCase() {
         setEvaluationResult(null)
 
         try {
-            const res = await evaluateMicroCase(selectedCase.title, answerText)
+            const res = await evaluateMicroCase(selectedCase.title, answerText, selectedCase.rubric)
 
             if (res.success && res.aiResponse) {
                 setEvaluationResult(res.aiResponse)
@@ -199,28 +221,41 @@ export function InteractiveMicroCase() {
 
                     {!evaluationResult && (
                         <div className="space-y-4 relative z-10">
-                            <div className="relative">
-                                <textarea
-                                    value={answerText}
-                                    onChange={(e) => {
-                                        if (e.target.value.trim().length > 0) markDemoStarted()
-                                        setAnswerText(e.target.value)
-                                        if (errorMessage) setErrorMessage(null)
-                                    }}
-                                    placeholder="Draft your solution using PM frameworks (Goals, Users, Pain points, Solutions, Trade-offs)..."
-                                    rows={5}
-                                    className="w-full p-4 rounded-2xl bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all resize-none font-sans leading-relaxed"
-                                    disabled={isLoading}
-                                />
-                                <div className="flex items-center justify-between mt-2 px-1 text-xs text-gray-500">
-                                    <span>{answerText.length} characters</span>
-                                    {answerText.length > 0 && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                                Answer in the six steps an interviewer listens for. A line or two in each is enough here; skip any you are unsure of.
+                            </p>
+                            <div className="space-y-3">
+                                {steps.map((step, i) => (
+                                    <div key={step.key} className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 p-3 sm:p-4">
+                                        <div className="flex items-baseline justify-between gap-3 mb-1">
+                                            <label htmlFor={`micro-step-${i}`} className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
+                                                <span className="w-6 h-6 rounded-full bg-violet-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">{i + 1}</span>
+                                                {step.label}
+                                            </label>
+                                            <span className="text-[11px] font-bold text-gray-400 whitespace-nowrap">{countAnswerWords(stepValues[i] ?? '')} words</span>
+                                        </div>
+                                        <p id={`micro-step-hint-${i}`} className="text-xs text-gray-500 dark:text-gray-400 mb-2 ml-8">{step.hint}</p>
+                                        <textarea
+                                            id={`micro-step-${i}`}
+                                            aria-describedby={`micro-step-hint-${i}`}
+                                            value={stepValues[i] ?? ''}
+                                            onChange={(e) => updateStep(i, e.target.value)}
+                                            placeholder={step.example}
+                                            rows={2}
+                                            className="w-full p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all resize-y font-sans leading-relaxed placeholder:text-gray-400/80"
+                                            disabled={isLoading}
+                                        />
+                                    </div>
+                                ))}
+                                <div className="flex items-center justify-between px-1 text-xs text-gray-500">
+                                    <span>{answerWords} words</span>
+                                    {answerWords > 0 && (
                                         <button
                                             type="button"
                                             onClick={handleReset}
                                             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 font-medium cursor-pointer flex items-center gap-1"
                                         >
-                                            <RotateCcw size={12} /> Clear
+                                            <RotateCcw size={12} /> Clear all
                                         </button>
                                     )}
                                 </div>
@@ -316,6 +351,30 @@ export function InteractiveMicroCase() {
                                 >
                                     <RotateCcw size={13} /> Try Another Answer
                                 </button>
+                            </div>
+
+                            <div className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40">
+                                <p className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">Score by step</p>
+                                <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                                    {steps.map((step, i) => {
+                                        const raw = Number(evaluationResult.scores?.[step.key])
+                                        const score = Number.isFinite(raw) ? Math.max(0, Math.min(5, raw)) : 0
+                                        return (
+                                            <li key={step.key}>
+                                                <div className="flex items-baseline justify-between gap-2 text-xs">
+                                                    <span className="font-bold text-gray-800 dark:text-gray-200">{i + 1}. {step.label}</span>
+                                                    <span className="font-bold text-gray-500 dark:text-gray-400 whitespace-nowrap">{score.toFixed(1)}/5 · {scoreLabel(score)}</span>
+                                                </div>
+                                                <div className="mt-1 h-1.5 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full ${score >= 4 ? 'bg-emerald-500' : score >= 2.5 ? 'bg-violet-500' : 'bg-amber-500'}`}
+                                                        style={{ width: `${(score / 5) * 100}%` }}
+                                                    />
+                                                </div>
+                                            </li>
+                                        )
+                                    })}
+                                </ul>
                             </div>
 
                             <div className="grid md:grid-cols-2 gap-4">

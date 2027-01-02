@@ -628,6 +628,14 @@ export function getRubric(category?: string): Rubric {
     return RUBRICS[category] || RUBRICS[category.toUpperCase()] || DESIGN
 }
 
+/**
+ * True only for a category that names a rubric. The category is written into
+ * the grading prompt, so a value from the client must pass this first.
+ */
+export function isRubricCategory(category: unknown): category is string {
+    return typeof category === 'string' && Object.prototype.hasOwnProperty.call(RUBRICS, category)
+}
+
 /** Dimension keys for a category, in order. Used to validate and clamp scores. */
 export function getRubricKeys(category?: string): string[] {
     return getRubric(category).dimensions.map(d => d.key)

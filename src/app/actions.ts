@@ -16,7 +16,7 @@ function boundCaseText(title: unknown, description?: unknown) {
     }
 }
 import { incrementCategoryAttempt } from "@/lib/subscription"
-import { getCompetencyForKey, COMPETENCIES, COMPETENCY_LABELS, getRubric } from "@/lib/ai/rubrics"
+import { getCompetencyForKey, COMPETENCIES, COMPETENCY_LABELS, getRubric, isRubricCategory } from "@/lib/ai/rubrics"
 import { getClientFingerprint, getGuestDemoUsage, recordGuestDemoUse, GUEST_DEMO_DAILY_LIMIT } from "@/lib/guest-quota"
 import { logEvent } from "@/lib/analytics"
 import { rateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit"
@@ -923,7 +923,7 @@ export async function generateViralLinkedInPostManual() {
     return await generateViralLinkedInPost();
 }
 
-export async function evaluateMicroCase(questionTitle: string, answerText: string) {
+export async function evaluateMicroCase(questionTitle: string, answerText: string, category?: string) {
     // The homepage demo is a shop window: a signed-out visitor gets a few real
     // evaluations per day so they can judge the product before being asked for
     // anything. This used to return a bare "Unauthorized", which showed a raw
@@ -938,6 +938,10 @@ export async function evaluateMicroCase(questionTitle: string, answerText: strin
     if (answerText.length > MAX_ANSWER_CHARS) {
         return { success: false, error: "Answer is too long." };
     }
+    // The demo's step boxes follow a rubric, so the answer is graded on that
+    // rubric. The category goes into the prompt: anything but a known rubric
+    // name is dropped, which grades on the default design rubric.
+    const rubricCategory = isRubricCategory(category) ? category : undefined;
 
     // Guests have the per-network demo quota below; signed-in users this cap.
     if (user && !(await rateLimit('ai_microcase', user.id))) {
@@ -967,7 +971,7 @@ export async function evaluateMicroCase(questionTitle: string, answerText: strin
         // word model answer is most of the response time. Skipping it here keeps
         // the "instant" demo closer to instant. Use Groq first (1-3s) with Gemini
         // fallback for speed on the homepage.
-        const aiResponse = await evaluateAnswer(questionTitle, answerText, 30, undefined, false, 'groq');
+        const aiResponse = await evaluateAnswer(questionTitle, answerText, 30, undefined, false, 'groq', rubricCategory);
 
         // A mock result means no provider answered. Surfacing it would show
         // fabricated feedback as if it were real, so treat it as a failure —
