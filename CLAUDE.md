@@ -30,6 +30,8 @@ Secrets that must also be set in Vercel (local files have them as of 2027-01-01)
 
 **Money is server-resolved. Never trust the client.** `MENTORSHIP_SERVICES` and `SUBSCRIPTION_PRICE` in `@/lib/constants` are authoritative. `/api/payment/cashfree-order` looks the amount up by `serviceType` and **does not read `amount` from the request body at all** — this previously allowed anyone to pay ₹1 for a ₹1299 session. Client display must render from the same constants so prices cannot drift.
 
+**A paid ₹199 month is applied by `activatePaidSubscription`** in `@/lib/ai-bonus`: it resolves the account by the order's `userId` (never the editable contact email) and adds the month after an active plan's end. It used to reset the end date, so paying early lost days. `/pricing` (static) renders every price and free limit from `@/lib/constants`; a payment never renews by itself, so no copy may say "cancel anytime".
+
 **Bundled perks are server-resolved too.** Each package carries `aiBonusMonths`; on a confirmed payment `/api/payment/cashfree-verify` calls `grantAiAccessBonus`, which resolves the account by `booking.userId` first (the contact email field is user-editable) and **extends** any existing subscription rather than shortening it.
 
 **Packages are public, buying is not.** The grid renders for everyone so crawlers can index the pricing; the CTA becomes "Sign In to Book" when logged out. The real gate is `/api/payment/cashfree-order`, which returns 401 without a session — never weaken that on the assumption the UI blocks it.
@@ -84,6 +86,10 @@ These were each a real vulnerability that got fixed. Breaking one reintroduces a
 **The signed-in account area is `/account`** (Profile · Orders · Subscription), reached from the header dropdown. It is `noindex`, absent from the sitemap, and server-rendered per user. Queries live in `@/lib/account` and are always scoped to the user resolved by `getUser()` — never to an id supplied by the caller. `AccountLayout` re-checks the session itself rather than trusting middleware.
 
 **Orders are matched on `userId`, then on email only where `userId` is null.** `MentorshipBooking.userId` is a nullable loose column with no Prisma relation, and guest bookings have it null. (The table is empty as of 2026-12-31: the earlier rows were the owner's test bookings and were deleted.) The email branch exists so a booking is picked up if that person ever signs up with the same (Supabase-verified) address. Do not widen this to match email generally: the contact email on a booking is user-editable.
+
+**Functions run in `sin1` (Singapore), next to the database** (`aws-1-ap-southeast-1`), pinned in `vercel.json`. Vercel's default, `iad1`, put every query ~230 ms away and made each case-list click take 2–4 s. If the database ever moves, move the region with it.
+
+**Copy counts come from constants.** The case count in any copy is `CASE_COUNT_LABEL` (rounded down from the live count); free limits are `FREE_ATTEMPT_LIMIT`, `FREE_REVISIONS_PER_CASE`, `FREE_INTERVIEWER_QUESTIONS_PER_CASE`, `FREE_HINTS_PER_CASE`. Never write a user or outcome number the database does not support (as of 2027-01-02 there are 93 users; "thousands" and "10k+" were removed).
 
 **Data fetching is inconsistent** — three patterns coexist (server component → Prisma, server actions, client `fetch` → API route). Prefer server actions for new mutations.
 
