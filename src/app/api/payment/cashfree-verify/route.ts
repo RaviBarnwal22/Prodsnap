@@ -3,7 +3,7 @@ import { after } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getCashfreeOrder } from "@/lib/cashfree"
 import { logEvent } from "@/lib/analytics"
-import { grantAiAccessBonus } from "@/lib/ai-bonus"
+import { grantAiAccessBonus, activatePaidSubscription } from "@/lib/ai-bonus"
 import { getUser } from "@/lib/auth"
 import {
     sendMentorshipBookingConfirmation,
@@ -112,33 +112,12 @@ async function verifyOrder(orderId: string, callerUserId: string, callerEmail: s
                 }
             })
 
-            // If a registered user exists for this email, activate subscription
-            const user = await prisma.user.findUnique({
-                where: { email: subRequest.email }
-            })
+            // The account that paid gets the month, added after any time it
+            // already has. See activatePaidSubscription.
+            const activated = await activatePaidSubscription(subRequest.userId, subRequest.email, subRequest.amount)
 
-            if (user) {
-                const startDate = new Date()
-                const endDate = new Date()
-                endDate.setMonth(endDate.getMonth() + 1)
-
-                await prisma.subscription.upsert({
-                    where: { userId: user.id },
-                    update: {
-                        status: 'active',
-                        startDate,
-                        endDate,
-                        priceINR: subRequest.amount
-                    },
-                    create: {
-                        userId: user.id,
-                        status: 'active',
-                        planType: 'monthly',
-                        priceINR: subRequest.amount,
-                        startDate,
-                        endDate
-                    }
-                })
+            if (activated) {
+                const { user, endDate } = activated
 
                 // Same reasoning as the mentorship emails above — see `after()` there.
                 after(async () => {
