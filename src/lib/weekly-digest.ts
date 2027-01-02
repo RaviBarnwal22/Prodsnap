@@ -4,7 +4,7 @@ import { unsubscribeToken } from "@/lib/email-unsubscribe"
 import { MENTORSHIP_SERVICES, formatPriceINR } from "@/lib/constants"
 import { recentUpdates, type DigestUpdate } from "@/lib/digest-updates"
 
-// The weekly digest: what's new on the site (last two weeks), one featured case,
+// The weekly digest: what's new on the site (last seven days), one featured case,
 // today's puzzle, the latest article and a mentorship card, sent to every user
 // who has not opted out.
 //

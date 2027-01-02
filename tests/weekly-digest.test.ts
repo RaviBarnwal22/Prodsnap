@@ -193,7 +193,7 @@ describe("sendWeeklyDigest", () => {
 describe("digest: what's new and mentorship", () => {
     const base = { weekLabel: "4 Jan", featuredCase: null, puzzle: null, article: null }
 
-    it("shows only updates from the last two weeks, newest first", async () => {
+    it("shows only updates from the last seven days, newest first, so each goes out once", async () => {
         const { recentUpdates } = await import("@/lib/digest-updates")
         const list = [
             { date: "2027-01-01", title: "old-ish", body: "b", href: "/" },

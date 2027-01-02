@@ -2,7 +2,8 @@ import { CASE_COUNT_LABEL, FREE_REVISIONS_PER_CASE } from "@/lib/constants"
 
 // "What's new on Prodsnap" in the weekly email. Add an entry when something
 // ships; the digest shows only entries from the last UPDATE_WINDOW_DAYS, so old
-// news drops out by itself and a quiet week simply has no section.
+// news drops out by itself and a quiet week simply has no section. The window
+// matches the weekly send, so each entry goes out in exactly one email.
 //
 // Every line must be true on the live site when the email goes out: the email
 // is a promise to people who will click through and check.
@@ -16,7 +17,7 @@ export type DigestUpdate = {
     href: string
 }
 
-export const UPDATE_WINDOW_DAYS = 14
+export const UPDATE_WINDOW_DAYS = 7
 export const MAX_UPDATES_PER_EMAIL = 5
 
 export const DIGEST_UPDATES: DigestUpdate[] = [
