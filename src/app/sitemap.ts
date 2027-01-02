@@ -2,9 +2,10 @@ import { MetadataRoute } from "next";
 import { SEOContentData } from "@/lib/seo-content";
 import { PLAYGROUND_CATEGORIES } from "@/lib/playground/categories";
 import { getPublishedPosts } from "@/lib/blog/queries";
+import { prisma } from "@/lib/prisma";
 
-// Rebuilt hourly and whenever an article is published, so new posts reach
-// Google without a deploy.
+// Rebuilt hourly and whenever an article is published, so new posts (and new
+// practice cases, within the hour) reach Google without a deploy.
 export const revalidate = 3600;
 
 const baseUrl = "https://prodsnap.in";
@@ -90,5 +91,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("[sitemap] blog posts unavailable", e);
   }
 
-  return [...frequentRoutes, ...staticRoutes, ...pillarRoutes, ...dynamicRoutes, ...blogRoutes];
+  // Every practice case. All cases are open to read, each with its own
+  // canonical and description, so each is a landing page for the question a
+  // candidate searches. Same failure rule as the blog: omit, never break.
+  let caseRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const cases = await prisma.practiceQuestion.findMany({
+      select: { id: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+      take: 2000,
+    });
+    caseRoutes = cases.map((c) => ({
+      url: `${baseUrl}/practice/${c.id}`,
+      lastModified: c.createdAt,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    }));
+  } catch (e) {
+    console.error("[sitemap] practice cases unavailable", e);
+  }
+
+  return [...frequentRoutes, ...staticRoutes, ...pillarRoutes, ...dynamicRoutes, ...blogRoutes, ...caseRoutes];
 }
