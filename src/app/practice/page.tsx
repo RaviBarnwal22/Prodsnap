@@ -124,6 +124,18 @@ const categoryConfig: Record<string, { label: string; icon: React.ReactNode; col
     }
 }
 
+/** Cases the signed-in user has answered; getUser is request-cached, so this adds no auth call. */
+async function getAttemptedQuestionIds(): Promise<Set<string>> {
+    const user = await getUser()
+    if (!user) return new Set()
+    const submissions = await prisma.practiceSubmission.findMany({
+        where: { userId: user.id },
+        select: { questionId: true },
+        distinct: ['questionId'],
+    })
+    return new Set(submissions.map(s => s.questionId))
+}
+
 export default async function PracticePage({
     searchParams,
 }: {
@@ -131,8 +143,10 @@ export default async function PracticePage({
 }) {
     const { category: selectedCategory } = await searchParams
 
-    // Fetch core data in parallel to reduce sequential blocking
-    const [questions, user, isSubscriptionActive, totalAttempts] = await Promise.all([
+    // Everything in one parallel batch. Each query is a round trip to the
+    // database, so a query that waits for another adds its full latency to
+    // every category click.
+    const [questions, user, isSubscriptionActive, totalAttempts, attemptedQuestionIds] = await Promise.all([
         prisma.practiceQuestion.findMany({
             // Only what the cards show; the reference answers stay on the server.
             select: { id: true, title: true, difficulty: true, category: true },
@@ -140,7 +154,8 @@ export default async function PracticePage({
         }),
         getUser(),
         hasActiveSubscription(),
-        getTotalAttemptCount()
+        getTotalAttemptCount(),
+        getAttemptedQuestionIds(),
     ]);
 
     // Difficulty order for sorting
@@ -177,20 +192,6 @@ export default async function PracticePage({
     const isAdmin = isAdminUser(user)
     const isPremium = isSubscriptionActive || isAdmin
     const attemptsRemaining = Math.max(0, FREE_ATTEMPT_LIMIT - totalAttempts)
-
-    // Fetch user's attempted question IDs
-    let attemptedQuestionIds = new Set<string>()
-    if (user) {
-        const submissions = await prisma.practiceSubmission.findMany({
-            where: {
-                userId: user.id
-            },
-            select: {
-                questionId: true
-            }
-        })
-        attemptedQuestionIds = new Set(submissions.map(s => s.questionId))
-    }
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-950 flex flex-col">
