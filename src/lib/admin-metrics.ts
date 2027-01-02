@@ -133,7 +133,8 @@ async function windowMetrics(days: number, excludedIds: string[]): Promise<Windo
     const since = daysAgo(days)
     const notExcluded = { OR: [{ userId: null }, { userId: { notIn: excludedIds } }] }
 
-    const [visitorRows, listViews, caseViews, submissions, signups] = await Promise.all([
+    // One parallel batch: each sequential round trip added ~0.3 s to the admin page.
+    const [visitorRows, listViews, caseViews, submissions, signups, activated, events] = await Promise.all([
         prisma.userActivity.findMany({
             where: { createdAt: { gte: since }, action: "view", ...notExcluded },
             select: { userId: true, ipAddress: true },
@@ -150,6 +151,11 @@ async function windowMetrics(days: number, excludedIds: string[]): Promise<Windo
             select: { userId: true },
         }),
         prisma.user.count({ where: { createdAt: { gte: since }, id: { notIn: excludedIds } } }),
+        // Of the people who signed up in this window, how many ever submitted?
+        prisma.user.count({
+            where: { createdAt: { gte: since }, id: { notIn: excludedIds }, submissions: { some: {} } },
+        }),
+        eventFunnel(days, excludedIds),
     ])
 
     const uniq = (rows: { userId: string | null; ipAddress: string | null }[]) =>
@@ -158,18 +164,6 @@ async function windowMetrics(days: number, excludedIds: string[]): Promise<Windo
     const visitors = uniq(visitorRows)
     const caseOpeners = uniq(caseViews)
     const submitters = new Set(submissions.map((s) => s.userId)).size
-
-    // Of the people who signed up in this window, how many ever submitted?
-    const newUsers = await prisma.user.findMany({
-        where: { createdAt: { gte: since }, id: { notIn: excludedIds } },
-        select: { id: true },
-    })
-    const activatedRows = newUsers.length
-        ? await prisma.practiceSubmission.groupBy({
-              by: ["userId"],
-              where: { userId: { in: newUsers.map((u) => u.id) } },
-          })
-        : []
 
     const funnel: FunnelStep[] = [
         { label: "Visitors", count: visitors, fromPrev: null },
@@ -181,10 +175,10 @@ async function windowMetrics(days: number, excludedIds: string[]): Promise<Windo
     return {
         days,
         funnel,
-        eventFunnel: await eventFunnel(days, excludedIds),
+        eventFunnel: events,
         signups,
-        activated: activatedRows.length,
-        activationRate: pct(activatedRows.length, signups),
+        activated,
+        activationRate: pct(activated, signups),
         submissions: submissions.length,
         activeSubmitters: submitters,
     }
@@ -200,8 +194,10 @@ export interface RetentionMetrics {
 }
 
 async function retentionMetrics(excludedIds: string[]): Promise<RetentionMetrics> {
-    const [totalUsers, grouped] = await Promise.all([
-        prisma.user.count({ where: { id: { notIn: excludedIds } } }),
+    // Every user's signup date in the same batch as the grouping, rather than a
+    // second trip for just the submitters: it is one small column.
+    const [users, grouped] = await Promise.all([
+        prisma.user.findMany({ where: { id: { notIn: excludedIds } }, select: { id: true, createdAt: true } }),
         prisma.practiceSubmission.groupBy({
             by: ["userId"],
             where: { userId: { notIn: excludedIds } },
@@ -210,14 +206,11 @@ async function retentionMetrics(excludedIds: string[]): Promise<RetentionMetrics
         }),
     ])
 
+    const totalUsers = users.length
     const everSubmitted = grouped.length
     const submittedTwicePlus = grouped.filter((g) => g._count._all >= 2).length
 
     // Median days from signup to first submission, for people who got that far.
-    const users = await prisma.user.findMany({
-        where: { id: { in: grouped.map((g) => g.userId) } },
-        select: { id: true, createdAt: true },
-    })
     const signupById = new Map(users.map((u) => [u.id, u.createdAt]))
     const gaps = grouped
         .map((g) => {

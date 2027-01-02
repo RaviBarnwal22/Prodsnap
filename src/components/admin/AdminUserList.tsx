@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Users, ChevronRight, X, Calendar, FileText, Crown, ToggleLeft, ToggleRight, Search, Download, Brain, Mail, Send, Loader2 } from 'lucide-react'
 import { sendManualUserReply } from '@/app/actions'
+import { getUserSubmissionsForAdmin, type AdminUserSubmission } from '@/app/admin/user-actions'
 
 interface Subscription {
     id: string;
@@ -25,16 +26,8 @@ interface UserWithStats {
         submissions: number;
         activities: number;
     };
-    submissions: Array<{
-        id: string;
-        createdAt: Date;
-        answerText: string;
-        aiScore: string | null;
-        timeSpent: number | null;
-        isGoldStandard?: boolean;
-        reviews?: Array<{ score: number; aiAccuracy: number | null; content: string }>;
-        question: { title: string };
-    }>;
+    /** Seconds across all of the user's answers. The answers themselves load when the user is opened. */
+    totalTimeSpent: number;
 }
 
 interface SelectedSubmission {
@@ -73,6 +66,30 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
     const [searchQuery, setSearchQuery] = useState('')
     const [showPremiumOnly, setShowPremiumOnly] = useState(false)
     const [selectedSubmission, setSelectedSubmission] = useState<SelectedSubmission | null>(null)
+
+    // Each user's answers, fetched the first time that user is opened.
+    const [subsByUser, setSubsByUser] = useState<Record<string, AdminUserSubmission[] | 'error'>>({})
+    const selectedSubs = selectedUser ? subsByUser[selectedUser.id] : undefined
+
+    const loadSubmissions = async (userId: string, force = false) => {
+        if (!force && Array.isArray(subsByUser[userId])) return
+        setSubsByUser(prev => {
+            const next = { ...prev }
+            delete next[userId]
+            return next
+        })
+        try {
+            const res = await getUserSubmissionsForAdmin(userId)
+            setSubsByUser(prev => ({ ...prev, [userId]: res.ok ? res.submissions : 'error' }))
+        } catch {
+            setSubsByUser(prev => ({ ...prev, [userId]: 'error' }))
+        }
+    }
+
+    const openUser = (u: UserWithStats) => {
+        setSelectedUser(u)
+        loadSubmissions(u.id)
+    }
     const [expertReviewData, setExpertReviewData] = useState({
         score: 5,
         content: '',
@@ -401,7 +418,7 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                         className="w-full p-5 bg-gray-700/50 rounded-2xl hover:bg-gray-700 border border-transparent hover:border-gray-600 transition-all flex items-center justify-between group"
                     >
                         <button
-                            onClick={() => setSelectedUser(u)}
+                            onClick={() => openUser(u)}
                             className="flex items-center gap-4 text-left flex-1"
                         >
                             <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600/30 to-indigo-600/30 flex items-center justify-center text-blue-400 font-bold text-lg">
@@ -609,7 +626,7 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                                     <p className="text-[10px] font-black uppercase text-green-400/60 tracking-widest mb-1">Total Time Spent</p>
                                     <p className="text-2xl font-black text-green-400">
                                         {(() => {
-                                            const totalSeconds = (selectedUser.submissions as Array<{ timeSpent: number | null }>).reduce((sum, s) => sum + (s.timeSpent || 0), 0)
+                                            const totalSeconds = selectedUser.totalTimeSpent || 0
                                             const hrs = Math.floor(totalSeconds / 3600)
                                             const mins = Math.floor((totalSeconds % 3600) / 60)
 
@@ -702,7 +719,18 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                             </h3>
 
                             <div className="space-y-4">
-                                {(selectedUser.submissions).map((s) => {
+                                {selectedSubs === undefined && (
+                                    <div className="py-12 flex items-center justify-center gap-2 text-gray-400 text-sm">
+                                        <Loader2 size={16} className="animate-spin" /> Loading submissions...
+                                    </div>
+                                )}
+                                {selectedSubs === 'error' && (
+                                    <div className="py-6 text-center text-sm text-red-400">
+                                        Couldn&apos;t load this user&apos;s submissions.{' '}
+                                        <button onClick={() => loadSubmissions(selectedUser.id, true)} className="underline font-bold">Try again</button>
+                                    </div>
+                                )}
+                                {(Array.isArray(selectedSubs) ? selectedSubs : []).map((s) => {
                                     let scoreData = { scores: { overall: 'N/A' } };
                                     try {
                                         scoreData = JSON.parse(s.aiScore || '{}');
@@ -779,7 +807,7 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                                     )
                                 })}
 
-                                {selectedUser.submissions.length === 0 && (
+                                {Array.isArray(selectedSubs) && selectedSubs.length === 0 && (
                                     <div className="py-12 text-center bg-gray-700/50 rounded-2xl border border-dashed border-gray-600">
                                         <p className="text-gray-500">This user hasn&apos;t submitted any cases yet.</p>
                                     </div>
@@ -891,6 +919,7 @@ export function AdminUserList({ users }: { users: UserWithStats[] }) {
                                         });
                                         if (res.success) {
                                             alert('Expert review saved successfully!');
+                                            if (selectedUser) loadSubmissions(selectedUser.id, true);
                                             setSelectedSubmission(null);
                                             setExpertReviewData({ score: 5, content: '', aiAccuracy: 5, isGoldStandard: false });
                                         } else {

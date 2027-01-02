@@ -27,50 +27,51 @@ export default async function AdminPage() {
         redirect('/admin/login')
     }
 
-    const metrics = await getAdminMetrics()
-
-    // Fetch all users with all submissions for detailed checking
-    const users = await prisma.user.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: {
-            submissions: {
-                orderBy: { createdAt: 'desc' },
-                select: {
-                    id: true,
-                    createdAt: true,
-                    answerText: true,
-                    aiScore: true,
-                    timeSpent: true,
-                    isGoldStandard: true,
-                    question: { select: { title: true } },
-                    reviews: {
-                        where: { type: 'EXPERT' },
-                        orderBy: { createdAt: 'desc' },
-                        take: 1,
-                        select: {
-                            score: true,
-                            aiAccuracy: true,
-                            content: true
-                        }
-                    }
-                }
+    // Every query runs at once: they are independent, and each round trip to
+    // the database costs ~0.3 s, so running them one after another took ~5 s.
+    // The users list no longer carries every answer (it was ~0.5 MB and grew
+    // with usage); AdminUserList loads one user's answers when they are opened.
+    const [
+        metrics,
+        users,
+        timeByUser,
+        pendingRequests,
+        pendingBookings,
+        contactSubmissions,
+        practiceFeedbackList,
+        mentorshipFeedbackRecent,
+        practiceFeedbackRecent,
+    ] = await Promise.all([
+        getAdminMetrics(),
+        prisma.user.findMany({
+            orderBy: { createdAt: 'desc' },
+            include: {
+                subscription: true,
+                _count: { select: { submissions: true, activities: true } },
             },
-            subscription: true,
-            _count: {
-                select: { submissions: true, activities: true }
-            }
-        }
-    })
+        }),
+        prisma.practiceSubmission.groupBy({ by: ['userId'], _sum: { timeSpent: true } }),
+        // Counts still shown in the pipeline banner above the tabs.
+        prisma.subscriptionRequest.count({ where: { status: 'pending' } }),
+        prisma.mentorshipBooking.count({ where: { status: 'pending' } }),
+        prisma.contactSubmission.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),
+        prisma.practiceFeedback.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 200,
+            include: {
+                user: { select: { id: true, name: true, email: true } },
+                submission: { select: { question: { select: { title: true } } } },
+            },
+        }),
+        prisma.mentorshipFeedback.findMany({ include: { booking: true }, orderBy: { createdAt: 'desc' }, take: 20 }),
+        prisma.practiceFeedback.findMany({
+            include: { user: { select: { name: true, email: true } } },
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+        }),
+    ])
 
-    // Counts still shown in the pipeline banner above the tabs.
-    const pendingRequests = await prisma.subscriptionRequest.count({ where: { status: 'pending' } })
-    const pendingBookings = await prisma.mentorshipBooking.count({ where: { status: 'pending' } })
-
-    // Contact submissions
-    const contactSubmissions = await prisma.contactSubmission.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 10
-    })
+    const secondsByUser = new Map(timeByUser.map(row => [row.userId, row._sum.timeSpent ?? 0]))
 
     return (
         <div className="min-h-screen bg-gray-900">
@@ -155,30 +156,13 @@ export default async function AdminPage() {
                             {/* Users List (Client Component) */}
                             <AdminUserList users={users.map((u: any) => ({
                                 ...u,
-                                lastLoginAt: u.lastLoginAt || null
+                                lastLoginAt: u.lastLoginAt || null,
+                                totalTimeSpent: secondsByUser.get(u.id) ?? 0,
                             })) as any} />
 
                             {/* User Feedback List */}
                             <div className="bg-gray-800 rounded-2xl p-6 border border-gray-700">
-                                <UserFeedbackList feedbacks={await (prisma as any).practiceFeedback.findMany({
-                                    orderBy: { createdAt: 'desc' },
-                                    include: {
-                                        user: {
-                                            select: {
-                                                id: true,
-                                                name: true,
-                                                email: true
-                                            }
-                                        },
-                                        submission: {
-                                            select: {
-                                                question: {
-                                                    select: { title: true }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }) as any} />
+                                <UserFeedbackList feedbacks={practiceFeedbackList as any} />
                             </div>
                         </div>
                     }
@@ -192,11 +176,7 @@ export default async function AdminPage() {
 
                             {/* Recent Feedback */}
                             <AdminFeedbackQueue feedbacks={[
-                                ...await prisma.mentorshipFeedback.findMany({
-                                    include: { booking: true },
-                                    orderBy: { createdAt: 'desc' },
-                                    take: 20
-                                }).then(items => items.map(item => ({
+                                ...mentorshipFeedbackRecent.map(item => ({
                                     id: item.id,
                                     type: 'MENTORSHIP' as const,
                                     userName: item.name,
@@ -205,12 +185,8 @@ export default async function AdminPage() {
                                     feedback: item.feedback,
                                     createdAt: item.createdAt,
                                     serviceType: item.booking.serviceType
-                                }))),
-                                ...await prisma.practiceFeedback.findMany({
-                                    include: { user: true },
-                                    orderBy: { createdAt: 'desc' },
-                                    take: 20
-                                }).then(items => items.map(item => ({
+                                })),
+                                ...practiceFeedbackRecent.map(item => ({
                                     id: item.id,
                                     type: 'APP_PRACTICE' as const,
                                     userName: item.user.name || 'Anonymous',
@@ -218,7 +194,7 @@ export default async function AdminPage() {
                                     rating: item.npsScore,
                                     feedback: item.comments,
                                     createdAt: item.createdAt
-                                })))
+                                }))
                             ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()) as any} />
 
 
