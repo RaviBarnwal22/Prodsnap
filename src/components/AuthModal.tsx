@@ -6,6 +6,7 @@ import { X, Mail, Zap, RefreshCw, Loader2, ArrowRight, Lock, ChevronLeft } from 
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { checkUserExists } from '@/app/actions'
+import { readLastEmail, rememberEmail } from '@/lib/last-email'
 
 interface AuthModalProps {
     isOpen: boolean
@@ -15,8 +16,15 @@ interface AuthModalProps {
 
 type AuthStep = 'email' | 'login' | 'signup' | 'otp'
 
+// Password managers save and fill a login only when the password sits in the
+// same form as the account name. The password steps are separate forms, so
+// each carries the email as a hidden username field.
+function HiddenUsername({ email }: { email: string }) {
+    return <input type="email" name="email" autoComplete="username" value={email} readOnly hidden tabIndex={-1} aria-hidden="true" />
+}
+
 export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
-    const [email, setEmail] = useState('')
+    const [email, setEmail] = useState(readLastEmail)
     const [password, setPassword] = useState('')
     const [firstName, setFirstName] = useState('')
     const [lastName, setLastName] = useState('')
@@ -34,7 +42,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
     useEffect(() => {
         if (!isOpen) {
             setStep('email')
-            setEmail('')
+            setEmail(readLastEmail())
             setPassword('')
             setFirstName('')
             setLastName('')
@@ -144,6 +152,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                     setError(error.message)
                 }
             } else if (data.session) {
+                rememberEmail(email)
                 setMessage('Successfully logged in!')
                 setTimeout(() => {
                     if (onSuccess) onSuccess()
@@ -201,6 +210,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
             if (error) {
                 setError(error.message)
             } else if (data.session) {
+                rememberEmail(email)
                 setMessage('Verified! Welcome to Prodsnap.')
                 setTimeout(() => {
                     if (onSuccess) onSuccess()
@@ -265,7 +275,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Email</label>
                                     <div className="relative">
                                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                                        <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-gray-900 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
+                                        <input type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-gray-900 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
                                     </div>
                                 </div>
                                 {error && <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 text-sm font-bold border border-red-100">{error}</div>}
@@ -276,11 +286,17 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                         )}
                         {step === 'login' && (
                             <motion.form key="login" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} onSubmit={handleLogin} className="space-y-4">
+                                <HiddenUsername email={email} />
+                                <p className="text-sm text-gray-500 dark:text-gray-400 font-medium -mt-2">
+                                    Signing in as <span className="font-bold text-gray-800 dark:text-gray-200">{email}</span>
+                                    {' · '}
+                                    <button type="button" onClick={() => { setStep('email'); setPassword(''); setError('') }} className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">Not you?</button>
+                                </p>
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Password</label>
                                     <div className="relative">
                                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                                        <input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
+                                        <input type="password" name="password" autoComplete="current-password" autoFocus required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
                                     </div>
                                 </div>
                                 <div className="flex justify-end -mt-1">
@@ -297,21 +313,22 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                         )}
                         {step === 'signup' && (
                             <motion.form key="signup" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} onSubmit={handleSignUp} className="space-y-4">
+                                <HiddenUsername email={email} />
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">First Name</label>
-                                        <input type="text" required value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="John" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl px-6 py-4 outline-none transition-all font-medium" />
+                                        <input type="text" name="firstName" autoComplete="given-name" required value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="John" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl px-6 py-4 outline-none transition-all font-medium" />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Last Name</label>
-                                        <input type="text" required value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Doe" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl px-6 py-4 outline-none transition-all font-medium" />
+                                        <input type="text" name="lastName" autoComplete="family-name" required value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Doe" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl px-6 py-4 outline-none transition-all font-medium" />
                                     </div>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Password</label>
                                     <div className="relative">
                                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                                        <input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
+                                        <input type="password" name="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-gray-50 dark:bg-gray-800 border-2 border-transparent focus:border-blue-500 rounded-2xl pl-12 pr-6 py-4 outline-none transition-all font-medium" />
                                     </div>
                                 </div>
                                 {error && <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 text-sm font-bold border border-red-100">{error}</div>}
@@ -324,7 +341,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                             <motion.form key="otp" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} onSubmit={handleVerifyOtp} className="space-y-6">
                                 <div className="flex justify-between gap-1 max-w-[340px] mx-auto">
                                     {otpCode.map((data, index) => (
-                                        <input key={index} type="text" maxLength={1} value={data} onChange={e => handleOtpChange(e.target, index)} onKeyDown={e => handleKeyDown(e, index)} className="w-8 h-12 bg-gray-50 dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-xl text-center text-xl font-bold focus:border-blue-500 transition-all outline-none" />
+                                        <input key={index} type="text" inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'} aria-label={`Digit ${index + 1}`} maxLength={1} value={data} onChange={e => handleOtpChange(e.target, index)} onKeyDown={e => handleKeyDown(e, index)} className="w-8 h-12 bg-gray-50 dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-xl text-center text-xl font-bold focus:border-blue-500 transition-all outline-none" />
                                     ))}
                                 </div>
                                 {error && <div className="p-4 rounded-xl bg-red-50 text-red-600 text-sm font-bold border border-red-100 text-center">{error}</div>}

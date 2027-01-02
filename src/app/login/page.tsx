@@ -6,6 +6,7 @@ import { Mail, Lock, ArrowRight, Loader2, Eye, EyeOff, User, X, RefreshCw, Spark
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
+import { rememberEmail } from '@/lib/last-email'
 
 type AuthMode = 'signin' | 'signup' | 'forgot'
 type VerificationState = 'none' | 'pending' | 'checking'
@@ -106,6 +107,7 @@ export default function LoginPage() {
                 return
             }
 
+            rememberEmail(email)
             setMessage("Sign in successful! Redirecting...")
             // Give cookies time to be set
             setTimeout(() => {
@@ -574,6 +576,9 @@ export default function LoginPage() {
                                         <input
                                             type="email"
                                             name="email"
+                                            autoComplete="username"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
                                             required
                                             onFocus={() => setFocusedField('email')}
                                             onBlur={() => setFocusedField(null)}
@@ -589,6 +594,7 @@ export default function LoginPage() {
                                         <input
                                             type={showPassword ? "text" : "password"}
                                             name="password"
+                                            autoComplete="current-password"
                                             required
                                             onFocus={() => setFocusedField('password')}
                                             onBlur={() => setFocusedField(null)}
@@ -669,6 +675,9 @@ export default function LoginPage() {
                                         <input
                                             type="email"
                                             name="email"
+                                            autoComplete="username"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
                                             required
                                             onFocus={() => setFocusedField('signupEmail')}
                                             onBlur={() => setFocusedField(null)}
@@ -684,6 +693,7 @@ export default function LoginPage() {
                                         <input
                                             type={showPassword ? "text" : "password"}
                                             name="password"
+                                            autoComplete="new-password"
                                             required
                                             minLength={6}
                                             onFocus={() => setFocusedField('signupPassword')}
@@ -725,6 +735,9 @@ export default function LoginPage() {
                                         <input
                                             type="email"
                                             name="email"
+                                            autoComplete="email"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
                                             required
                                             onFocus={() => setFocusedField('forgotEmail')}
                                             onBlur={() => setFocusedField(null)}
