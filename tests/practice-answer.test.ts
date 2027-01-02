@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap } from "@/lib/practice-answer"
+import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap, formFromText } from "@/lib/practice-answer"
 import { getRubric } from "@/lib/ai/rubrics"
 import { MAX_CLARIFYING_QUESTION_CHARS, MAX_FOLLOWUP_QUESTION_CHARS } from "@/lib/constants"
 
@@ -113,5 +113,42 @@ describe("rubric step copy", () => {
             .toEqual(getRubric("CONSUMER_PRODUCT_DESIGN").dimensions.map((d) => d.key))
         expect(getRubric("AI_PRODUCT").dimensions.map((d) => d.guidance))
             .toEqual(getRubric("CONSUMER_PRODUCT_DESIGN").dimensions.map((d) => d.guidance))
+    })
+})
+
+describe("formFromText (what a returning user sees in the form)", () => {
+    const labels = ["Goal", "Users", "Pain points", "Solutions", "Prioritize", "Metrics"]
+
+    it("puts an answer written in the six steps back into the six boxes", () => {
+        const text = joinSteps(labels, ["grow rides", "parents", "", "", "", "trips per week"])
+        const form = formFromText(text, 6)
+        expect(form.mode).toBe("guided")
+        expect(form.stepValues[0]).toBe("grow rides")
+        expect(form.stepValues[5]).toBe("trips per week")
+        expect(form.reference).toBe("")
+    })
+
+    it("shows an old single-box answer as a reference beside empty steps, not in the old format", () => {
+        const old = "I would start by clarifying the goal, then look at parents as users..."
+        const form = formFromText(old, 6)
+        expect(form.mode).toBe("guided")
+        expect(form.stepValues).toEqual(["", "", "", "", "", ""])
+        expect(form.freeText).toBe("")
+        expect(form.reference).toBe(old)
+    })
+
+    it("keeps a draft the user chose to write in one box in one box", () => {
+        const form = formFromText("my free-form draft", 6, "free")
+        expect(form.mode).toBe("free")
+        expect(form.freeText).toBe("my free-form draft")
+        expect(form.reference).toBe("")
+    })
+
+    it("treats an old draft with no saved mode like an old answer", () => {
+        expect(formFromText("draft from before the update", 6).reference).toBe("draft from before the update")
+    })
+
+    it("starts empty and guided when there is nothing to restore", () => {
+        expect(formFromText("   ", 6)).toEqual({ mode: "guided", stepValues: ["", "", "", "", "", ""], freeText: "", reference: "" })
     })
 })

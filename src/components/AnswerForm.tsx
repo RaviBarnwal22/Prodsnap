@@ -7,7 +7,7 @@ import { submitAnswer, submitPracticeFeedback, getFollowUpChallenge, askClarifyi
 import { Mic, MicOff, CheckCircle2, Info, Sparkles, BarChart3, MessageSquare, ArrowRight, ArrowLeft, Loader2, Clock, Lock, Target, RotateCcw, AlertTriangle, TrendingUp, Crown, ChevronDown } from 'lucide-react'
 import type { AIEvaluationResponse } from '@/lib/ai/engine'
 import { getRubric } from '@/lib/ai/rubrics'
-import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap } from '@/lib/practice-answer'
+import { countAnswerWords, joinSteps, splitSteps, scoreLabel, biggestGap, formFromText } from '@/lib/practice-answer'
 import { MIN_ANSWER_WORDS, SHORT_ANSWER_WORDS, MAX_ANSWER_CHARS, MAX_FOLLOWUP_REPLY_CHARS, FREE_REVISIONS_PER_CASE, MAX_CLARIFYING_QUESTION_CHARS } from '@/lib/constants'
 import { PracticeFeedbackModal } from './PracticeFeedbackModal'
 import { MentorSuggestionModal, mentorPromptSnoozed } from './MentorSuggestionModal'
@@ -57,31 +57,25 @@ const OPENER = "Hi, I'll be your interviewer for this case. Before you answer, a
 
 const humanize = (key: string) => key.replaceAll('_', ' ').replace(/^\w/, c => c.toUpperCase())
 
+type SavedAnswer = { answer: string; mode?: 'guided' | 'free' }
+
 /** The saved draft for this case, else an answer typed before signing in, else ''. */
-function readSavedAnswer(questionId: string): string {
-    if (typeof window === 'undefined') return ''
+function readSavedAnswer(questionId: string): SavedAnswer {
+    if (typeof window === 'undefined') return { answer: '' }
     try {
         for (const key of [`draft_${questionId}`, 'pending_answer']) {
             const raw = localStorage.getItem(key)
             if (!raw) continue
             const parsed = JSON.parse(raw)
             if ((parsed.qId === questionId || parsed.questionId === questionId) && typeof parsed.answer === 'string' && parsed.answer.trim()) {
-                return parsed.answer
+                return { answer: parsed.answer, mode: parsed.mode === 'free' || parsed.mode === 'guided' ? parsed.mode : undefined }
             }
         }
     } catch (e) { console.error("Error restoring answer", e) }
-    return ''
+    return { answer: '' }
 }
 
-/**
- * Form state for an answer: the six boxes when it was written with them,
- * otherwise the whole text in the single box, so nothing is ever lost.
- */
-function formFromText(text: string, stepCount: number): { mode: 'guided' | 'free'; stepValues: string[]; freeText: string } {
-    const split = splitSteps(text, stepCount)
-    if (split) return { mode: 'guided', stepValues: split, freeText: '' }
-    return { mode: text.trim() ? 'free' : 'guided', stepValues: Array.from({ length: stepCount }, () => ''), freeText: text }
-}
+
 const scoreTone = (s: number) => s >= 4 ? 'text-green-600 dark:text-green-400' : s >= 3 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
 const barTone = (s: number) => s >= 4 ? 'bg-green-500' : s >= 3 ? 'bg-amber-500' : s >= 2 ? 'bg-orange-500' : 'bg-red-500'
 
@@ -139,10 +133,15 @@ export function AnswerForm({
     // Starts from an unfinished draft, or an answer typed before signing in. Read
     // during the first render rather than in an effect: this form only mounts in
     // the browser (PracticeQuestionClient shows a loader until after mount).
-    const [initialForm] = useState(() => formFromText(readSavedAnswer(questionId), steps.length))
+    const [initialForm] = useState(() => {
+        const saved = readSavedAnswer(questionId)
+        return formFromText(saved.answer, steps.length, saved.mode)
+    })
     const [mode, setMode] = useState<'guided' | 'free'>(initialForm.mode)
     const [stepValues, setStepValues] = useState<string[]>(initialForm.stepValues)
     const [freeText, setFreeText] = useState(initialForm.freeText)
+    // An earlier answer in the old single-box format, shown beside the six steps.
+    const [referenceAnswer, setReferenceAnswer] = useState(initialForm.reference)
     const [activeStep, setActiveStep] = useState(0)
     const [focusStep, setFocusStep] = useState<number | null>(null)
     const [showShortWarning, setShowShortWarning] = useState(false)
@@ -262,6 +261,7 @@ export function AnswerForm({
         setMode(form.mode)
         setStepValues(form.stepValues)
         setFreeText(form.freeText)
+        setReferenceAnswer(form.reference)
     }
 
     // An answer typed before signing in has been taken into the form (and the
@@ -280,10 +280,11 @@ export function AnswerForm({
         localStorage.setItem(`draft_${questionId}`, JSON.stringify({
             qId: questionId,
             answer: answerText,
+            mode,
             elapsedTime,
             updatedAt: new Date().toISOString()
         }))
-    }, [answerText, elapsedTime, questionId, result])
+    }, [answerText, mode, elapsedTime, questionId, result])
 
     // Dictation adds to whichever box was last focused.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -421,7 +422,15 @@ export function AnswerForm({
 
     const switchMode = () => {
         if (mode === 'guided') {
-            setFreeText(joinSteps(labels, stepValues))
+            const typed = joinSteps(labels, stepValues)
+            // Nothing typed in the steps yet and an old answer on the side: the
+            // single box picks up where that answer left off.
+            if (!typed.trim() && referenceAnswer) {
+                setFreeText(referenceAnswer)
+                setReferenceAnswer('')
+            } else {
+                setFreeText(typed)
+            }
             setMode('free')
         } else {
             const split = splitSteps(freeText, steps.length)
@@ -503,6 +512,7 @@ export function AnswerForm({
                 }
 
                 setSubmittedAnswer(answerText)
+                setReferenceAnswer('')
                 setResult(exchange ? { ...response.aiResponse, follow_up: exchange } : response.aiResponse)
                 setScores(prev => [...prev, response.aiResponse.scores.overall])
                 setRevisionsLeftNow(response.revisionsLeft ?? null)
@@ -1271,6 +1281,24 @@ export function AnswerForm({
                         <p className="text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
                             Your biggest gap last time was {steps[focusStep].label}. {steps[focusStep].fix}
                         </p>
+                    )}
+
+                    {mode === 'guided' && referenceAnswer && (
+                        <details open className="rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-900/10 p-4 group">
+                            <summary className="cursor-pointer list-none flex items-start justify-between gap-3">
+                                <span>
+                                    <span className="block text-sm font-black text-violet-900 dark:text-violet-100">Your earlier answer, for reference</span>
+                                    <span className="block text-xs text-violet-700 dark:text-violet-300 mt-0.5">
+                                        You wrote this before answers were split into six steps. Move the best parts into the steps below, then build on them.
+                                    </span>
+                                </span>
+                                <span className="text-xs font-bold text-violet-600 dark:text-violet-400 whitespace-nowrap group-open:hidden">Show</span>
+                                <span className="text-xs font-bold text-violet-600 dark:text-violet-400 whitespace-nowrap hidden group-open:inline">Hide</span>
+                            </summary>
+                            <p className="mt-3 max-h-64 overflow-y-auto text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap bg-white dark:bg-gray-900 rounded-xl border border-violet-100 dark:border-violet-900/40 p-3 select-text">
+                                {referenceAnswer}
+                            </p>
+                        </details>
                     )}
 
                     {mode === 'guided' ? (

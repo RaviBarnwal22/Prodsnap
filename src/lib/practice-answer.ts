@@ -86,3 +86,22 @@ export function biggestGap(scores: Record<string, number>, keys: readonly string
     }
     return gap
 }
+
+export type FormState = { mode: 'guided' | 'free'; stepValues: string[]; freeText: string; reference: string }
+
+/**
+ * Form state for an answer.
+ * - Written in the six steps: back into the six boxes.
+ * - Written in the single box by choice (a draft saved with mode 'free'): back there.
+ * - Anything else, in practice an answer from before the guided steps existed:
+ *   the six empty boxes, with the old answer kept beside them as a reference,
+ *   so a reattempt uses the current format and nothing is lost.
+ */
+export function formFromText(text: string, stepCount: number, savedMode?: 'guided' | 'free'): FormState {
+    const empty = Array.from({ length: stepCount }, () => '')
+    const split = splitSteps(text, stepCount)
+    if (split) return { mode: 'guided', stepValues: split, freeText: '', reference: '' }
+    if (!text.trim()) return { mode: 'guided', stepValues: empty, freeText: '', reference: '' }
+    if (savedMode === 'free') return { mode: 'free', stepValues: empty, freeText: text, reference: '' }
+    return { mode: 'guided', stepValues: empty, freeText: '', reference: text.trim() }
+}
