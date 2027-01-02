@@ -189,3 +189,36 @@ describe("sendWeeklyDigest", () => {
         expect(html).not.toContain("Hi <b>")
     })
 })
+
+describe("digest: what's new and mentorship", () => {
+    const base = { weekLabel: "4 Jan", featuredCase: null, puzzle: null, article: null }
+
+    it("shows only updates from the last two weeks, newest first", async () => {
+        const { recentUpdates } = await import("@/lib/digest-updates")
+        const list = [
+            { date: "2027-01-01", title: "old-ish", body: "b", href: "/" },
+            { date: "2026-12-01", title: "too old", body: "b", href: "/" },
+            { date: "2027-01-03", title: "newest", body: "b", href: "/" },
+            { date: "2027-02-01", title: "future", body: "b", href: "/" },
+        ]
+        const got = recentUpdates(new Date("2027-01-04T03:30:00Z"), list).map((u) => u.title)
+        expect(got).toEqual(["newest", "old-ish"])
+    })
+
+    it("lists every mentorship package at the price checkout charges", async () => {
+        const { MENTORSHIP_SERVICES, formatPriceINR } = await import("@/lib/constants")
+        const html = renderDigestHtml(base, "A", "https://prodsnap.in/unsubscribe")
+        for (const [name, p] of Object.entries(MENTORSHIP_SERVICES)) {
+            expect(html).toContain((await import("@/lib/email")).esc(name))
+            expect(html).toContain(formatPriceINR(p.priceINR))
+        }
+        expect(html).toContain("https://prodsnap.in/mentorship")
+    })
+
+    it("renders and escapes the updates section only when there are updates", () => {
+        expect(renderDigestHtml(base, "A", "u")).not.toContain("What&#39;s new on Prodsnap")
+        const html = renderDigestHtml({ ...base, updates: [{ date: "2027-01-02", title: "<script>x</script>", body: "b", href: "/practice" }] }, "A", "u")
+        expect(html).not.toContain("<script>x</script>")
+        expect(html).toContain("https://prodsnap.in/practice")
+    })
+})
